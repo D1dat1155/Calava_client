@@ -7,119 +7,166 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.joml.Matrix3x2fStack;
 
 import java.util.List;
 
 public class ClickGui extends Screen {
 
-    private static final int PANEL_W = 250; // ширина панели
-    private static final int ROW_H = 28;    // высота строки модуля
+    private static final int PANEL_W = 110;  // ширина панели категории
+    private static final int GAP = 6;        // зазор между панелями
+    private static final int HEADER_H = 14;  // высота шапки
+    private static final int ROW_H = 13;     // высота строки модуля
+    private static final int PAD = 4;
 
-    // R — та же клавиша, что открывает меню, закрывает его
-    private static final int KEY_R = 82;
+    private static final int BG = 0xE6111A2C;      // тёмно-синее стекло
+    private static final int BORDER = 0xFF2C3A5C;  // тонкая рамка
+    private static final int HEADER = 0xFF1A2440;
+    private static final int ROW = 0xFF161F38;
+    private static final int ROW_HOVER = 0xFF1F2C4C;
+    private static final int ACCENT = 0xFF5C7CFF;  // синий акцент
+    private static final int TEXT = 0xFFF2F4FA;
+    private static final int TEXT_DIM = 0xFF8A93A8;
 
     private final long openTime = System.currentTimeMillis();
+    private final List<String> categories = MyClient.moduleManager.getCategories();
+
+    // Сдвиг панелей анимацией — один и тот же для отрисовки и кликов
+    private int animOffset;
 
     public ClickGui() {
         super(Component.literal("Calava Client"));
     }
 
-    private List<Module> modules() {
-        return MyClient.moduleManager.getModules();
-    }
-
-    // Прогресс анимации появления: 0..1 за 250 мс
     private float animProgress() {
         return Math.min(1f, (System.currentTimeMillis() - openTime) / 250f);
     }
 
-    // Плавное замедление в конце — так анимация выглядит «дорогой»
     private static float easeOutCubic(float t) {
         return 1f - (float) Math.pow(1 - t, 3);
     }
 
-    // Экран рисует в extractRenderState(GuiGraphicsExtractor, ...),
-    // текст — методом text(font, component, x, y, color)
+    private int panelsTotalWidth() {
+        return categories.size() * PANEL_W + (categories.size() - 1) * GAP;
+    }
+
+    private int maxPanelHeight() {
+        int max = HEADER_H + PAD * 2;
+        for (String c : categories) {
+            max = Math.max(max, HEADER_H + PAD * 2
+                    + MyClient.moduleManager.getByCategory(c).size() * ROW_H);
+        }
+        return max;
+    }
+
+    private int firstPanelX() {
+        return (this.width - panelsTotalWidth()) / 2;
+    }
+
+    private int panelsY() {
+        return (this.height - maxPanelHeight()) / 2 + animOffset;
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        // Полупрозрачная затемняющая «вуаль» на весь экран
         graphics.fill(0, 0, this.width, this.height, 0x66000000);
 
         float eased = easeOutCubic(animProgress());
-        int cx = this.width / 2;
-        int cy = this.height / 2;
-        // Высота панели сама подстраивается под число модулей
-        int panelH = 45 + modules().size() * ROW_H + 10;
+        animOffset = (int) ((1f - eased) * 24f);
 
-        Matrix3x2fStack matrices = graphics.pose();
-        matrices.pushMatrix();
-        // Масштаб панели: от 0.85 до 1.0, вокруг центра экрана
-        float scale = 0.85f + 0.15f * eased;
-        matrices.translate(cx, cy);
-        matrices.scale(scale, scale);
-        matrices.translate(-cx, -cy);
+        int x = firstPanelX();
+        int y = panelsY();
 
-        int x = cx - PANEL_W / 2;
-        int y = cy - panelH / 2;
+        for (String cat : categories) {
+            List<Module> mods = MyClient.moduleManager.getByCategory(cat);
+            int h = HEADER_H + PAD * 2 + mods.size() * ROW_H;
 
-        // Тёмная полупрозрачная панель и акцентная полоска сверху
-        graphics.fill(x, y, x + PANEL_W, y + panelH, 0xF0101015);
-        graphics.fill(x, y, x + PANEL_W, y + 3, 0xFF8A5CFF);
+            // Корпус: два прямоугольника со сдвигом дают «скруглённые» углы
+            graphics.fill(x + 1, y, x + PANEL_W - 1, y + h, BG);
+            graphics.fill(x, y + 1, x + PANEL_W, y + h - 1, BG);
 
-        graphics.text(this.font, Component.literal("Calava Client"),
-                x + 12, y + 10, 0xFFE6E6F0);
-        graphics.text(this.font, Component.literal("R — закрыть"),
-                x + 12, y + 24, 0xFF777788);
+            // Тонкая рамка
+            graphics.fill(x + 1, y, x + PANEL_W - 1, y + 1, BORDER);
+            graphics.fill(x + 1, y + h - 1, x + PANEL_W - 1, y + h, BORDER);
+            graphics.fill(x, y + 1, x + 1, y + h - 1, BORDER);
+            graphics.fill(x + PANEL_W - 1, y + 1, x + PANEL_W, y + h - 1, BORDER);
 
-        // Строки модулей
-        int by = y + 45;
-        for (Module m : modules()) {
-            boolean hover = mouseX >= x && mouseX <= x + PANEL_W && mouseY >= by && mouseY < by + ROW_H - 4;
-            graphics.fill(x + 8, by, x + PANEL_W - 8, by + ROW_H - 4, hover ? 0xFF1B1B26 : 0xFF14141D);
+            // Шапка с названием категории по центру
+            graphics.fill(x + 1, y + 1, x + PANEL_W - 1, y + HEADER_H, HEADER);
+            Component title = Component.literal(cat);
+            graphics.text(this.font, title,
+                    x + (PANEL_W - this.font.width(title)) / 2, y + 4, TEXT);
 
-            if (m.isEnabled()) {
-                graphics.fill(x + 8, by, x + 11, by + ROW_H - 4, 0xFF8A5CFF);
+            // Строки модулей
+            int ry = y + HEADER_H + PAD;
+            for (Module m : mods) {
+                boolean hover = mouseX >= x + 2 && mouseX <= x + PANEL_W - 2
+                        && mouseY >= ry && mouseY < ry + ROW_H;
+                graphics.fill(x + 2, ry, x + PANEL_W - 2, ry + ROW_H - 1,
+                        hover ? ROW_HOVER : ROW);
+
+                // Синяя полоска слева у включённого модуля — как на референсе
+                if (m.isEnabled()) {
+                    graphics.fill(x + 2, ry, x + 4, ry + ROW_H - 1, ACCENT);
+                }
+
+                graphics.text(this.font, Component.literal(m.getName()),
+                        x + 7, ry + 3, m.isEnabled() ? ACCENT : TEXT);
+                graphics.text(this.font, Component.literal("-"),
+                        x + PANEL_W - 10, ry + 3, TEXT_DIM);
+                ry += ROW_H;
             }
-            graphics.text(this.font, Component.literal(m.getName()),
-                    x + 20, by + 8, m.isEnabled() ? 0xFFB79AFF : 0xFFBFBFCB);
-            by += ROW_H;
+
+            x += PANEL_W + GAP;
         }
 
-        matrices.popMatrix();
         super.extractRenderState(graphics, mouseX, mouseY, a);
     }
 
-    // Мышь приходит объектом-событием + флаг двойного клика
+    // Геометрия та же, что при отрисовке, — тапы попадают точно
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (click.button() == 0) { // левая кнопка
-            int x = this.width / 2 - PANEL_W / 2;
-            int panelH = 45 + modules().size() * ROW_H + 10;
-            int by = this.height / 2 - panelH / 2 + 45;
-            for (Module m : modules()) {
-                if (click.x() >= x + 8 && click.x() <= x + PANEL_W - 8
-                        && click.y() >= by && click.y() < by + ROW_H - 4) {
-                    m.toggle();
-                    return true;
+        if (click.button() == 0) {
+            int mx = (int) click.x();
+            int my = (int) click.y();
+            int x = firstPanelX();
+            int y = panelsY();
+
+            for (String cat : categories) {
+                List<Module> mods = MyClient.moduleManager.getByCategory(cat);
+                int h = HEADER_H + PAD * 2 + mods.size() * ROW_H;
+                boolean insidePanel = mx >= x && mx <= x + PANEL_W
+                        && my >= y && my <= y + h;
+
+                if (insidePanel) {
+                    int ry = y + HEADER_H + PAD;
+                    for (Module m : mods) {
+                        if (my >= ry && my < ry + ROW_H) {
+                            m.toggle();
+                            return true;
+                        }
+                        ry += ROW_H;
+                    }
+                    return true; // клик по шапке — ничего не делаем
                 }
-                by += ROW_H;
+                x += PANEL_W + GAP;
             }
+
+            // Тап мимо панелей закрывает меню
+            this.onClose();
+            return true;
         }
         return super.mouseClicked(click, doubled);
     }
 
-    // Клавиатура приходит объектом-событием
     @Override
     public boolean keyPressed(KeyEvent input) {
-        if (input.key() == KEY_R) {
+        if (input.key() == 82) { // R
             this.onClose();
             return true;
         }
         return super.keyPressed(input);
     }
 
-    // Меню не ставит игру на паузу
     @Override
     public boolean isPauseScreen() {
         return false;
