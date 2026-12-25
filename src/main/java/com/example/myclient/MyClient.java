@@ -24,15 +24,13 @@ public class MyClient implements ClientModInitializer {
     public void onInitializeClient() {
         moduleManager = new ModuleManager();
 
-        // Категория клавиш — отдельный объект с Identifier (подтверждено компилятором)
+        // Категория клавиш — отдельный объект с Identifier
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("myclient", "main"));
 
-        // Новое имя из официальной таблицы портирования:
-        // KeyBindingHelper.registerKeyBinding → KeyMappingHelper.registerKeyMapping
         openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.myclient.openmenu",
-                InputConstants.Type.KEYBOARD,
+                InputConstants.Type.KEYBOARD,   // в 26.3 — KEYBOARD (GLFW заменён на SDL)
                 KEY_RIGHT_SHIFT,
                 category
         ));
@@ -41,7 +39,8 @@ public class MyClient implements ClientModInitializer {
             moduleManager.onTick();
 
             while (openMenu.consumeClick()) {
-                client.setScreen(new ClickGui()); // временно: вернём после уточнения имени
+                // В 26.2 setScreen переименован в setScreenAndShow
+                client.setScreenAndShow(new ClickGui());
             }
         });
     }
