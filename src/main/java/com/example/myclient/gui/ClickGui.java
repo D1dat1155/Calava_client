@@ -67,11 +67,11 @@ public class ClickGui extends Screen {
         graphics.fill(x, y, x + PANEL_W, y + panelH, 0xF0101015);
         graphics.fill(x, y, x + PANEL_W, y + 3, 0xFF8A5CFF);
 
-        // drawString принимает цвет пятым аргументом
-        graphics.drawString(this.font, Component.literal("Calava Client"),
-                x + 12, y + 10, 0xFFE6E6F0);
-        graphics.drawString(this.font, Component.literal("Right Shift — закрыть"),
-                x + 12, y + 24, 0xFF777788);
+        // Цвет задаётся через withColor на самом тексте — 4 аргумента у drawString
+        graphics.drawString(this.font,
+                Component.literal("Calava Client").withColor(0xFFE6E6F0), x + 12, y + 10);
+        graphics.drawString(this.font,
+                Component.literal("Right Shift — закрыть").withColor(0xFF777788), x + 12, y + 24);
 
         // Строки модулей
         int by = y + 45;
@@ -82,8 +82,9 @@ public class ClickGui extends Screen {
             if (m.isEnabled()) {
                 graphics.fill(x + 8, by, x + 11, by + ROW_H - 4, 0xFF8A5CFF);
             }
-            graphics.drawString(this.font, Component.literal(m.getName()),
-                    x + 20, by + 8, m.isEnabled() ? 0xFFB79AFF : 0xFFBFBFCB);
+            graphics.drawString(this.font,
+                    Component.literal(m.getName()).withColor(m.isEnabled() ? 0xFFB79AFF : 0xFFBFBFCB),
+                    x + 20, by + 8);
             by += ROW_H;
         }
 
