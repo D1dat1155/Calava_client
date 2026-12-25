@@ -2,11 +2,12 @@ package com.example.myclient.gui;
 
 import com.example.myclient.MyClient;
 import com.example.myclient.modules.Module;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.joml.Matrix3x2fStack;
 
 import java.util.List;
 
@@ -15,7 +16,7 @@ public class ClickGui extends Screen {
     private static final int PANEL_W = 250; // ширина панели
     private static final int ROW_H = 28;    // высота строки модуля
 
-    // Правый Shift: числовой код вместо удалённого GLFW-константа
+    // Right Shift: числовой код вместо удалённых GLFW-констант
     private static final int KEY_RIGHT_SHIFT = 344;
 
     private final long openTime = System.currentTimeMillis();
@@ -38,10 +39,8 @@ public class ClickGui extends Screen {
         return 1f - (float) Math.pow(1 - t, 3);
     }
 
-    // В 26.3 экраны не «рисуют», а «отдают состояние рендера»:
-    // метод render сменился на extractRenderState, GuiGraphics стал GuiGraphicsExtractor
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {  // <-- предположение №3
         // Полупрозрачная затемняющая «вуаль» на весь экран
         graphics.fill(0, 0, this.width, this.height, 0x66000000);
 
@@ -51,12 +50,13 @@ public class ClickGui extends Screen {
         // Высота панели сама подстраивается под число модулей
         int panelH = 45 + modules().size() * ROW_H + 10;
 
-        graphics.pose().pushMatrix();
+        Matrix3x2fStack matrices = graphics.pose();
+        matrices.pushMatrix();
         // Масштаб панели: от 0.85 до 1.0, вокруг центра экрана
         float scale = 0.85f + 0.15f * eased;
-        graphics.pose().translate(cx, cy);
-        graphics.pose().scale(scale, scale);
-        graphics.pose().translate(-cx, -cy);
+        matrices.translate(cx, cy);
+        matrices.scale(scale, scale);
+        matrices.translate(-cx, -cy);
 
         int x = cx - PANEL_W / 2;
         int y = cy - panelH / 2;
@@ -65,9 +65,11 @@ public class ClickGui extends Screen {
         graphics.fill(x, y, x + PANEL_W, y + panelH, 0xF0101015);
         graphics.fill(x, y, x + PANEL_W, y + 3, 0xFF8A5CFF);
 
-        // Заголовок и подсказка
-        graphics.drawString(this.font, Component.literal("Calava Client"), x + 12, y + 10, 0xFFE6E6F0);
-        graphics.drawString(this.font, Component.literal("Right Shift — закрыть"), x + 12, y + 24, 0xFF777788);
+        // Цвет теперь живёт на самом тексте, а не в drawString
+        graphics.drawString(this.font,
+                Component.literal("Calava Client").withColor(0xFFE6E6F0), x + 12, y + 10);
+        graphics.drawString(this.font,
+                Component.literal("Right Shift — закрыть").withColor(0xFF777788), x + 12, y + 24);
 
         // Строки модулей
         int by = y + 45;
@@ -78,16 +80,17 @@ public class ClickGui extends Screen {
             if (m.isEnabled()) {
                 graphics.fill(x + 8, by, x + 11, by + ROW_H - 4, 0xFF8A5CFF);
             }
-            graphics.drawString(this.font, Component.literal(m.getName()),
-                    x + 20, by + 8, m.isEnabled() ? 0xFFB79AFF : 0xFFBFBFCB);
+            graphics.drawString(this.font,
+                    Component.literal(m.getName()).withColor(m.isEnabled() ? 0xFFB79AFF : 0xFFBFBFCB),
+                    x + 20, by + 8);
             by += ROW_H;
         }
 
-        graphics.pose().popMatrix();
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+        matrices.popMatrix();
+        super.render(graphics, mouseX, mouseY, delta);
     }
 
-    // Мышь теперь приходит объектом-событием + флаг двойного клика
+    // Мышь приходит объектом-событием + флаг двойного клика (подтверждено компилятором)
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (click.button() == 0) { // левая кнопка
@@ -106,17 +109,17 @@ public class ClickGui extends Screen {
         return super.mouseClicked(click, doubled);
     }
 
-    // Клавиатура тоже объектом-событием: KeyEvent несёт код клавиши, скан-код и модификаторы
+    // Клавиатура тоже объектом-событием (подтверждено компилятором)
     @Override
     public boolean keyPressed(KeyEvent input) {
         if (input.key() == KEY_RIGHT_SHIFT) {
-            this.onClose(); // close() больше нет, есть onClose()
+            this.onClose();
             return true;
         }
         return super.keyPressed(input);
     }
 
-    // shouldPause переименован в isPauseScreen
+    // Меню не ставит игру на паузу
     @Override
     public boolean isPauseScreen() {
         return false;
