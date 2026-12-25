@@ -29,7 +29,7 @@ public class MyClient implements ClientModInitializer {
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            moduleManager.onTick(); // обновляем включённые модули
+            moduleManager.onTick();
 
             while (openMenu.wasPressed()) {
                 client.setScreen(new ClickGui());
