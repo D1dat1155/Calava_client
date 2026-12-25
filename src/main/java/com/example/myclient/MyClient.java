@@ -17,8 +17,9 @@ public class MyClient implements ClientModInitializer {
     public static KeyMapping openMenu;
     public static ModuleManager moduleManager;
 
-    // GLFW-константы из класспаса убрали: 344 — Right Shift
-    private static final int KEY_RIGHT_SHIFT = 344;
+    // GLFW-константы из класспаса убрали, код клавиши пишем числом.
+    // 82 — клавиша R
+    private static final int KEY_R = 82;
 
     @Override
     public void onInitializeClient() {
@@ -30,8 +31,8 @@ public class MyClient implements ClientModInitializer {
 
         openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.myclient.openmenu",
-                InputConstants.Type.KEYBOARD,   // в 26.3 — KEYBOARD (GLFW заменён на SDL)
-                KEY_RIGHT_SHIFT,
+                InputConstants.Type.KEYBOARD,
+                KEY_R,
                 category
         ));
 
@@ -39,7 +40,6 @@ public class MyClient implements ClientModInitializer {
             moduleManager.onTick();
 
             while (openMenu.consumeClick()) {
-                // В 26.2 setScreen переименован в setScreenAndShow
                 client.setScreenAndShow(new ClickGui());
             }
         });
