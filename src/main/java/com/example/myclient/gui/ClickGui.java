@@ -104,7 +104,7 @@ public class ClickGui extends Screen {
                 graphics.fill(x + 2, ry, x + PANEL_W - 2, ry + ROW_H - 1,
                         hover ? ROW_HOVER : ROW);
 
-                // Синяя полоска слева у включённого модуля — как на референсе
+                // Синяя полоска слева у включённого модуля
                 if (m.isEnabled()) {
                     graphics.fill(x + 2, ry, x + 4, ry + ROW_H - 1, ACCENT);
                 }
