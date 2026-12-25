@@ -16,8 +16,8 @@ public class ClickGui extends Screen {
     private static final int PANEL_W = 250; // ширина панели
     private static final int ROW_H = 28;    // высота строки модуля
 
-    // Right Shift: числовой код вместо удалённых GLFW-констант
-    private static final int KEY_RIGHT_SHIFT = 344;
+    // R — та же клавиша, что открывает меню, закрывает его
+    private static final int KEY_R = 82;
 
     private final long openTime = System.currentTimeMillis();
 
@@ -39,9 +39,8 @@ public class ClickGui extends Screen {
         return 1f - (float) Math.pow(1 - t, 3);
     }
 
-    // С 26.1 экран рисует в extractRenderState(GuiGraphicsExtractor, ...)
-    // Текст рисуется методом text(font, component, x, y, color),
-    // цвет — с альфа-байтом FF в начале (0xFF......)
+    // Экран рисует в extractRenderState(GuiGraphicsExtractor, ...),
+    // текст — методом text(font, component, x, y, color)
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         // Полупрозрачная затемняющая «вуаль» на весь экран
@@ -68,10 +67,9 @@ public class ClickGui extends Screen {
         graphics.fill(x, y, x + PANEL_W, y + panelH, 0xF0101015);
         graphics.fill(x, y, x + PANEL_W, y + 3, 0xFF8A5CFF);
 
-        // text() вместо drawString(): цвет пятым аргументом
         graphics.text(this.font, Component.literal("Calava Client"),
                 x + 12, y + 10, 0xFFE6E6F0);
-        graphics.text(this.font, Component.literal("Right Shift — закрыть"),
+        graphics.text(this.font, Component.literal("R — закрыть"),
                 x + 12, y + 24, 0xFF777788);
 
         // Строки модулей
@@ -92,7 +90,7 @@ public class ClickGui extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, a);
     }
 
-    // Мышь приходит объектом-событием + флаг двойного клика (проверено компилятором)
+    // Мышь приходит объектом-событием + флаг двойного клика
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (click.button() == 0) { // левая кнопка
@@ -111,10 +109,10 @@ public class ClickGui extends Screen {
         return super.mouseClicked(click, doubled);
     }
 
-    // Клавиатура тоже объектом-событием (проверено компилятором)
+    // Клавиатура приходит объектом-событием
     @Override
     public boolean keyPressed(KeyEvent input) {
-        if (input.key() == KEY_RIGHT_SHIFT) {
+        if (input.key() == KEY_R) {
             this.onClose();
             return true;
         }
