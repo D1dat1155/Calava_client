@@ -1,5 +1,5 @@
 plugins {
-    // Новый идентификатор для необфусцированных версий Minecraft (26.1+)
+    // Новый плагин для необфусцированных версий Minecraft (26.1+)
     id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
 }
 
@@ -16,9 +16,10 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    // Строки с mappings больше НЕТ: код игры с 26.1 не обфусцирован
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // В новом луме нет modImplementation: ремапить нечего,
+    // зависимости подключаются обычным implementation
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
 
 processResources {
