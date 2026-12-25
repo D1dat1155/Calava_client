@@ -7,7 +7,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 
@@ -24,13 +24,15 @@ public class MyClient implements ClientModInitializer {
     public void onInitializeClient() {
         moduleManager = new ModuleManager();
 
-        // С 1.21.9 категория клавиш — отдельный объект с Identifier вместо строки
+        // Категория клавиш — отдельный объект с Identifier (подтверждено компилятором)
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("myclient", "main"));
 
-        openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        // Новое имя из официальной таблицы портирования:
+        // KeyBindingHelper.registerKeyBinding → KeyMappingHelper.registerKeyMapping
+        openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.myclient.openmenu",
-                InputConstants.Type.KEYBOARD,   // <-- предположение №1
+                InputConstants.Type.KEYBOARD,
                 KEY_RIGHT_SHIFT,
                 category
         ));
@@ -39,7 +41,7 @@ public class MyClient implements ClientModInitializer {
             moduleManager.onTick();
 
             while (openMenu.consumeClick()) {
-                client.openScreen(new ClickGui());   // <-- предположение №2
+                client.setScreen(new ClickGui()); // временно: вернём после уточнения имени
             }
         });
     }
