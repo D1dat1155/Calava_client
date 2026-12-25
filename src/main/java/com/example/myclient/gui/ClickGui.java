@@ -11,8 +11,8 @@ import java.util.List;
 
 public class ClickGui extends Screen {
 
-    private static final int PANEL_W = 250; // ширина панели
-    private static final int ROW_H = 28;    // высота строки модуля
+    private static final int PANEL_W = 250;
+    private static final int ROW_H = 28;
 
     private final long openTime = System.currentTimeMillis();
 
@@ -39,7 +39,6 @@ public class ClickGui extends Screen {
         float eased = easeOutCubic(animProgress());
         int cx = this.width / 2;
         int cy = this.height / 2;
-        // высота панели сама подстраивается под число модулей
         int panelH = 45 + modules().size() * ROW_H + 10;
 
         context.getMatrices().push();
@@ -77,10 +76,11 @@ public class ClickGui extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
             int x = this.width / 2 - PANEL_W / 2;
-            int by = this.height / 2 - (45 + modules().size() * ROW_H + 10) / 2 + 45;
+            int panelH = 45 + modules().size() * ROW_H + 10;
+            int by = this.height / 2 - panelH / 2 + 45;
             for (Module m : modules()) {
                 if (mouseX >= x + 8 && mouseX <= x + PANEL_W - 8 && mouseY >= by && mouseY < by + ROW_H - 4) {
-                    m.toggle(); // клик реально переключает модуль
+                    m.toggle();
                     return true;
                 }
                 by += ROW_H;
