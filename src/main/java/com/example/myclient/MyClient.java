@@ -25,8 +25,11 @@ public class MyClient implements ClientModInitializer {
     public static KeyMapping openMenu;
     public static ModuleManager moduleManager;
 
-    // R — код 82 (для тех, у кого есть клавиатура; главный способ — /calava)
+    // R — код 82
     private static final int KEY_R = 82;
+
+    // Флаг «надо открыть меню на следующем тике»
+    private static boolean pendingOpen = false;
 
     @Override
     public void onInitializeClient() {
@@ -44,21 +47,26 @@ public class MyClient implements ClientModInitializer {
                 category
         ));
 
-        // Чат-команда /calava — главный способ открыть меню на телефоне.
-        // С 26.1 класс называется ClientCommands, а не ClientCommandManager
+        // Команда НЕ открывает меню сразу: чат закроется и утащит меню за собой.
+        // Ставим флаг, а меню откроем на следующем тике, когда чат уже закрыт
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("calava").executes(ctx -> {
-                    // Команды выполняются на клиентском потоке, экран можно открывать сразу
-                    ctx.getSource().getClient().setScreenAndShow(new ClickGui());
+                    pendingOpen = true;
                     return Command.SINGLE_SUCCESS;
                 }))
         );
 
-        LOGGER.info("CALAVA: команда /calava зарегистрирована");
-
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             moduleManager.onTick();
 
+            // Меню из команды: открываем, когда чат уже точно закрылся
+            if (pendingOpen) {
+                pendingOpen = false;
+                LOGGER.info("CALAVA: открываю меню");
+                client.setScreenAndShow(new ClickGui());
+            }
+
+            // Меню по клавише (для тех, у кого есть клавиатура)
             while (openMenu.consumeClick()) {
                 LOGGER.info("CALAVA: открываю меню по клавише");
                 client.setScreenAndShow(new ClickGui());
