@@ -2,7 +2,7 @@ package com.example.myclient.gui;
 
 import com.example.myclient.MyClient;
 import com.example.myclient.modules.Module;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -39,8 +39,10 @@ public class ClickGui extends Screen {
         return 1f - (float) Math.pow(1 - t, 3);
     }
 
+    // В 26.3 экраны не «рисуют», а отдают состояние рендера:
+    // render → extractRenderState, GuiGraphics → GuiGraphicsExtractor
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {  // <-- предположение №3
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         // Полупрозрачная затемняющая «вуаль» на весь экран
         graphics.fill(0, 0, this.width, this.height, 0x66000000);
 
@@ -65,11 +67,11 @@ public class ClickGui extends Screen {
         graphics.fill(x, y, x + PANEL_W, y + panelH, 0xF0101015);
         graphics.fill(x, y, x + PANEL_W, y + 3, 0xFF8A5CFF);
 
-        // Цвет теперь живёт на самом тексте, а не в drawString
-        graphics.drawString(this.font,
-                Component.literal("Calava Client").withColor(0xFFE6E6F0), x + 12, y + 10);
-        graphics.drawString(this.font,
-                Component.literal("Right Shift — закрыть").withColor(0xFF777788), x + 12, y + 24);
+        // drawString принимает цвет пятым аргументом
+        graphics.drawString(this.font, Component.literal("Calava Client"),
+                x + 12, y + 10, 0xFFE6E6F0);
+        graphics.drawString(this.font, Component.literal("Right Shift — закрыть"),
+                x + 12, y + 24, 0xFF777788);
 
         // Строки модулей
         int by = y + 45;
@@ -80,17 +82,16 @@ public class ClickGui extends Screen {
             if (m.isEnabled()) {
                 graphics.fill(x + 8, by, x + 11, by + ROW_H - 4, 0xFF8A5CFF);
             }
-            graphics.drawString(this.font,
-                    Component.literal(m.getName()).withColor(m.isEnabled() ? 0xFFB79AFF : 0xFFBFBFCB),
-                    x + 20, by + 8);
+            graphics.drawString(this.font, Component.literal(m.getName()),
+                    x + 20, by + 8, m.isEnabled() ? 0xFFB79AFF : 0xFFBFBFCB);
             by += ROW_H;
         }
 
         matrices.popMatrix();
-        super.render(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mouseX, mouseY, a);
     }
 
-    // Мышь приходит объектом-событием + флаг двойного клика (подтверждено компилятором)
+    // Мышь приходит объектом-событием + флаг двойного клика (проверено компилятором)
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (click.button() == 0) { // левая кнопка
@@ -109,7 +110,7 @@ public class ClickGui extends Screen {
         return super.mouseClicked(click, doubled);
     }
 
-    // Клавиатура тоже объектом-событием (подтверждено компилятором)
+    // Клавиатура тоже объектом-событием (проверено компилятором)
     @Override
     public boolean keyPressed(KeyEvent input) {
         if (input.key() == KEY_RIGHT_SHIFT) {
