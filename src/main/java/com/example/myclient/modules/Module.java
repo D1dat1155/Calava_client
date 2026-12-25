@@ -1,11 +1,13 @@
 package com.example.myclient.modules;
 
-public class Module {
+public abstract class Module {
 
+    private final String category;
     private final String name;
     private boolean enabled;
 
-    public Module(String name) {
+    public Module(String category, String name) {
+        this.category = category;
         this.name = name;
     }
 
@@ -13,22 +15,36 @@ public class Module {
         return name;
     }
 
+    public String getCategory() {
+        return category;
+    }
+
     public boolean isEnabled() {
         return enabled;
     }
 
-    public void setEnabled(boolean value) {
-        if (enabled == value) return;
-        enabled = value;
-        if (enabled) onEnable();
-        else onDisable();
-    }
-
     public void toggle() {
-        setEnabled(!enabled);
+        enabled = !enabled;
+        if (enabled) {
+            onEnable();
+        } else {
+            onDisable();
+        }
     }
 
-    protected void onEnable() {}
-    protected void onDisable() {}
-    public void onTick() {}
+    // Вызывается каждый тик, только пока модуль включён
+    public void onTick() {
+        if (enabled) {
+            tick();
+        }
+    }
+
+    protected void onEnable() {
+    }
+
+    protected void onDisable() {
+    }
+
+    protected void tick() {
+    }
 }
