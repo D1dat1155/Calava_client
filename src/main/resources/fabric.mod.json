@@ -1,18 +1,15 @@
 {
   "schemaVersion": 1,
   "id": "myclient",
-  "version": "${version}",
+  "version": "1.0.0",
   "name": "Calava Client",
-  "description": "Клиентский мод с ClickGUI",
-  "license": "MIT",
   "environment": "client",
   "entrypoints": {
     "client": ["com.example.myclient.MyClient"]
   },
   "depends": {
-    "fabricloader": ">=0.20.0",
-    "fabric-api": "*",
-    "minecraft": "~26.3",
-    "java": ">=25"
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "fabric-api": "*"
   }
 }
