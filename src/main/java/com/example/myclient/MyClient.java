@@ -8,14 +8,13 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal;
 
 @Environment(EnvType.CLIENT)
 public class MyClient implements ClientModInitializer {
@@ -26,7 +25,7 @@ public class MyClient implements ClientModInitializer {
     public static KeyMapping openMenu;
     public static ModuleManager moduleManager;
 
-    // R — код 82 (клавиша остаётся рабочей для тех, у кого есть клавиатура)
+    // R — код 82 (для тех, у кого есть клавиатура; главный способ — /calava)
     private static final int KEY_R = 82;
 
     @Override
@@ -45,12 +44,12 @@ public class MyClient implements ClientModInitializer {
                 category
         ));
 
-        // Чат-команда /calava — главный способ открыть меню на телефоне
+        // Чат-команда /calava — главный способ открыть меню на телефоне.
+        // С 26.1 класс называется ClientCommands, а не ClientCommandManager
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(literal("calava").executes(ctx -> {
-                    var client = ctx.getSource().getClient();
-                    // Экран можно открывать только с клиентского потока
-                    client.send(() -> client.setScreenAndShow(new ClickGui()));
+                dispatcher.register(ClientCommands.literal("calava").executes(ctx -> {
+                    // Команды выполняются на клиентском потоке, экран можно открывать сразу
+                    ctx.getSource().getClient().setScreenAndShow(new ClickGui());
                     return Command.SINGLE_SUCCESS;
                 }))
         );
