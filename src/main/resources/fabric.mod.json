@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "myclient",
+  "version": "${version}",
+  "name": "MyClient",
+  "description": "Клиент-мод с собственным меню",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.example.myclient.MyClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~26.3",
+    "java": ">=21"
+  }
+}
