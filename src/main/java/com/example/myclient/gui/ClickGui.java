@@ -39,8 +39,9 @@ public class ClickGui extends Screen {
         return 1f - (float) Math.pow(1 - t, 3);
     }
 
-    // В 26.3 экраны не «рисуют», а отдают состояние рендера:
-    // render → extractRenderState, GuiGraphics → GuiGraphicsExtractor
+    // С 26.1 экран рисует в extractRenderState(GuiGraphicsExtractor, ...)
+    // Текст рисуется методом text(font, component, x, y, color),
+    // цвет — с альфа-байтом FF в начале (0xFF......)
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         // Полупрозрачная затемняющая «вуаль» на весь экран
@@ -67,11 +68,11 @@ public class ClickGui extends Screen {
         graphics.fill(x, y, x + PANEL_W, y + panelH, 0xF0101015);
         graphics.fill(x, y, x + PANEL_W, y + 3, 0xFF8A5CFF);
 
-        // Цвет задаётся через withColor на самом тексте — 4 аргумента у drawString
-        graphics.drawString(this.font,
-                Component.literal("Calava Client").withColor(0xFFE6E6F0), x + 12, y + 10);
-        graphics.drawString(this.font,
-                Component.literal("Right Shift — закрыть").withColor(0xFF777788), x + 12, y + 24);
+        // text() вместо drawString(): цвет пятым аргументом
+        graphics.text(this.font, Component.literal("Calava Client"),
+                x + 12, y + 10, 0xFFE6E6F0);
+        graphics.text(this.font, Component.literal("Right Shift — закрыть"),
+                x + 12, y + 24, 0xFF777788);
 
         // Строки модулей
         int by = y + 45;
@@ -82,9 +83,8 @@ public class ClickGui extends Screen {
             if (m.isEnabled()) {
                 graphics.fill(x + 8, by, x + 11, by + ROW_H - 4, 0xFF8A5CFF);
             }
-            graphics.drawString(this.font,
-                    Component.literal(m.getName()).withColor(m.isEnabled() ? 0xFFB79AFF : 0xFFBFBFCB),
-                    x + 20, by + 8);
+            graphics.text(this.font, Component.literal(m.getName()),
+                    x + 20, by + 8, m.isEnabled() ? 0xFFB79AFF : 0xFFBFBFCB);
             by += ROW_H;
         }
 
