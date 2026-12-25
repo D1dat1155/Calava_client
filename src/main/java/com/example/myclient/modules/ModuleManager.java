@@ -8,7 +8,6 @@ public class ModuleManager {
     private final List<Module> modules = new ArrayList<>();
 
     public ModuleManager() {
-        // Пока это заглушки: в следующем шаге заменим их на живые модули
         modules.add(new Module("Fly"));
         modules.add(new Module("Speed"));
         modules.add(new Module("Fullbright"));
@@ -20,7 +19,6 @@ public class ModuleManager {
         return modules;
     }
 
-    // Поиск модуля по имени — пригодится для хоткеев и конфига
     public Module getByName(String name) {
         for (Module m : modules) {
             if (m.getName().equalsIgnoreCase(name)) return m;
@@ -28,7 +26,6 @@ public class ModuleManager {
         return null;
     }
 
-    // Каждый тик опрашиваем включённые модули
     public void onTick() {
         for (Module m : modules) {
             if (m.isEnabled()) m.onTick();
