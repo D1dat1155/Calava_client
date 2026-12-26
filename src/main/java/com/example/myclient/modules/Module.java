@@ -1,5 +1,7 @@
 package com.example.myclient.modules;
 
+import com.example.myclient.config.ConfigManager;
+
 public abstract class Module {
 
     private final String category;
@@ -36,8 +38,11 @@ public abstract class Module {
         } else {
             onDisable();
         }
+        // Мгновенно сохраняем новое состояние в конфиг
+        ConfigManager.save();
     }
 
+    // Вызывается каждый тик, только пока модуль включён
     public void onTick() {
         if (enabled) {
             tick();
