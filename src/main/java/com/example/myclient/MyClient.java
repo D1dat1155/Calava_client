@@ -1,8 +1,13 @@
 package com.example.myclient;
 
+import com.example.myclient.config.ConfigManager;
 import com.example.myclient.gui.ClickGui;
 import com.example.myclient.modules.Module;
 import com.example.myclient.modules.ModuleManager;
+import com.example.myclient.modules.impl.Crosshair;
+import com.example.myclient.modules.impl.Fullbright;
+import com.example.myclient.modules.impl.Sprint;
+import com.example.myclient.modules.impl.TargetHud;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -12,12 +17,12 @@ import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 // Ядро CALAVA. Регистрирует модули, каждый тик вызывает tick()
-// включённых модулей, открывает ClickGui по правому Shift.
+// включённых модулей, раз в 20 секунд сохраняет конфиг,
+// открывает ClickGui по правому Shift.
 // GLFW и методы окна/экрана дергаются через отражение — компилятору
 // класс GLFW не нужен, а имена методов не зависят от маппингов.
 public class MyClient implements ClientModInitializer {
@@ -28,10 +33,12 @@ public class MyClient implements ClientModInitializer {
     public static final ModuleManager moduleManager = mm;
 
     private static long cooldownUntil = 0L;
+    private static int saveTimer = 0;
 
     @Override
     public void onInitializeClient() {
         registerDefaults();
+        ConfigManager.load();
         LOGGER.info("CALAVA: мод загружен, модулей: {}", mm.getModules().size());
         ClientTickEvents.END_CLIENT_TICK.register(MyClient::tick);
     }
@@ -46,6 +53,12 @@ public class MyClient implements ClientModInitializer {
             }
         } catch (Throwable t) {
             LOGGER.warn("CALAVA: ошибка тика модуля", t);
+        }
+
+        // автосохранение конфига раз в 20 секунд
+        if (++saveTimer >= 400) {
+            saveTimer = 0;
+            ConfigManager.save();
         }
 
         // хоткей открытия GUI
@@ -68,36 +81,10 @@ public class MyClient implements ClientModInitializer {
     // ---------- регистрация модулей ----------
 
     private static void registerDefaults() {
-        String[] candidates = {
-                "com.example.myclient.modules.impl.Sprint",
-                "com.example.myclient.modules.impl.Fullbright",
-                "com.example.myclient.modules.impl.Crosshair",
-                "com.example.myclient.modules.impl.TargetHud",
-                "com.example.myclient.Fullbright",
-                "com.example.myclient.Sprint",
-                "com.example.myclient.Crosshair",
-                "com.example.myclient.TargetHud"
-        };
-        for (String name : candidates) {
-            tryRegister(name);
-        }
-    }
-
-    private static void tryRegister(String className) {
-        try {
-            Class<?> cls = Class.forName(className);
-            for (Constructor<?> c : cls.getDeclaredConstructors()) {
-                if (c.getParameterCount() == 0) {
-                    c.setAccessible(true);
-                    Object m = c.newInstance();
-                    if (m instanceof Module mod) {
-                        mm.register(mod);
-                    }
-                    return;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
+        mm.register(new Sprint());
+        mm.register(new Fullbright());
+        mm.register(new Crosshair());
+        mm.register(new TargetHud());
     }
 
     // ---------- GLFW через отражение ----------
