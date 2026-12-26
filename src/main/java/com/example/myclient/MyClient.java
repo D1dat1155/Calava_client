@@ -1,66 +1,130 @@
 package com.example.myclient;
 
 import com.example.myclient.gui.ClickGui;
+import com.example.myclient.modules.Module;
 import com.example.myclient.modules.ModuleManager;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
 import net.minecraft.client.Minecraft;
 
-import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-// Вход мода: держит ModuleManager, открывает ClickGui по RSHIFT.
-// Дескриптор окна и текущий экран достаются через отражение,
-// чтобы не зависеть от имён методов в маппингах.
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+// Ядро CALAVA. Регистрирует модули, открывает ClickGui по правому Shift.
+// GLFW и методы окна/экрана дергаются через отражение — компилятору
+// класс GLFW не нужен, а имена методов не зависят от маппингов.
 public class MyClient implements ClientModInitializer {
 
-    public static final ModuleManager moduleManager = new ModuleManager();
+    public static final Logger LOGGER = LoggerFactory.getLogger("calava");
+
+    public static final ModuleManager mm = new ModuleManager();
+    public static final ModuleManager moduleManager = mm;
 
     private static long cooldownUntil = 0L;
 
     @Override
     public void onInitializeClient() {
-        System.out.println("CALAVA: мод загружен");
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> tick(mc));
+        registerDefaults();
+        LOGGER.info("CALAVA: мод загружен, модулей: {}", mm.getModules().size());
+        ClientTickEvents.END_CLIENT_TICK.register(MyClient::tick);
     }
 
     private static void tick(Minecraft mc) {
         try {
-            long win = windowHandle(mc);
-            if (win == 0) {
+            if (System.currentTimeMillis() < cooldownUntil) {
                 return;
             }
-            boolean pressed = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
-            boolean screenOpen = currentScreen(mc) != null;
-            long now = System.currentTimeMillis();
-
-            if (pressed && !screenOpen && now >= cooldownUntil) {
-                mc.setScreen(new ClickGui());
-                cooldownUntil = now + 300;
+            if (!keyRightShift()) {
+                return;
+            }
+            if (getScreen(mc) == null) {
+                setScreen(mc, new ClickGui());
+                cooldownUntil = System.currentTimeMillis() + 300;
             }
         } catch (Throwable t) {
-            System.out.println("CALAVA: ошибка хоткея: " + t);
+            LOGGER.warn("CALAVA: ошибка хоткея", t);
         }
     }
 
-    // ---------- отражение ----------
+    // ---------- регистрация модулей ----------
 
-    private static long windowHandle(Minecraft mc) {
+    private static void registerDefaults() {
+        String[] candidates = {
+                "com.example.myclient.modules.impl.Sprint",
+                "com.example.myclient.modules.impl.Fullbright",
+                "com.example.myclient.modules.impl.Crosshair",
+                "com.example.myclient.modules.impl.TargetHud",
+                "com.example.myclient.Fullbright",
+                "com.example.myclient.Sprint",
+                "com.example.myclient.Crosshair",
+                "com.example.myclient.TargetHud"
+        };
+        for (String name : candidates) {
+            tryRegister(name);
+        }
+    }
+
+    private static void tryRegister(String className) {
         try {
-            // сначала метод getWindow()
-            for (java.lang.reflect.Method m : mc.getClass().getMethods()) {
+            Class<?> cls = Class.forName(className);
+            for (Constructor<?> c : cls.getDeclaredConstructors()) {
+                if (c.getParameterCount() == 0) {
+                    c.setAccessible(true);
+                    Object m = c.newInstance();
+                    if (m instanceof Module mod) {
+                        mm.register(mod);
+                    }
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------- GLFW через отражение ----------
+
+    private static boolean keyRightShift() {
+        try {
+            Class<?> glfw = Class.forName("org.lwjgl.glfw.GLFW");
+            int keyCode = glfw.getField("GLFW_KEY_RIGHT_SHIFT").getInt(null);
+            int pressVal = glfw.getField("GLFW_PRESS").getInt(null);
+            long win = windowHandle(mcInstance());
+            if (win == 0) {
+                return false;
+            }
+            Method m = glfw.getMethod("glfwGetKey", long.class, int.class);
+            return ((Integer) m.invoke(null, win, keyCode)) == pressVal;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static Object mcInstance() throws Exception {
+        Class<?> cls = Class.forName("net.minecraft.client.Minecraft");
+        return cls.getMethod("getInstance").invoke(null);
+    }
+
+    // ---------- окно и экран через отражение ----------
+
+    private static long windowHandle(Object mc) {
+        try {
+            for (Method m : mc.getClass().getMethods()) {
                 if (m.getParameterCount() == 0
-                        && m.getName().toLowerCase().contains("window")) {
-                    Object w = m.invoke(mc);
-                    long h = handleOf(w);
+                        && m.getReturnType().getSimpleName().contains("Window")) {
+                    long h = handleOf(m.invoke(mc));
                     if (h != 0) {
                         return h;
                     }
                 }
             }
-            // затем поля Window
-            for (java.lang.reflect.Field f : mc.getClass().getDeclaredFields()) {
-                if (f.getType().getSimpleName().toLowerCase().contains("window")) {
+            for (Field f : mc.getClass().getDeclaredFields()) {
+                if (f.getType().getSimpleName().contains("Window")) {
                     f.setAccessible(true);
                     long h = handleOf(f.get(mc));
                     if (h != 0) {
@@ -68,13 +132,14 @@ public class MyClient implements ClientModInitializer {
                     }
                 }
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+        }
         return 0;
     }
 
     private static long handleOf(Object window) {
         try {
-            for (java.lang.reflect.Method m : window.getClass().getMethods()) {
+            for (Method m : window.getClass().getMethods()) {
                 if (m.getParameterCount() == 0 && m.getReturnType() == long.class) {
                     Object v = m.invoke(window);
                     if (v instanceof Long l && l != 0) {
@@ -82,7 +147,7 @@ public class MyClient implements ClientModInitializer {
                     }
                 }
             }
-            for (java.lang.reflect.Field f : window.getClass().getDeclaredFields()) {
+            for (Field f : window.getClass().getDeclaredFields()) {
                 if (f.getType() == long.class) {
                     f.setAccessible(true);
                     long v = f.getLong(window);
@@ -91,26 +156,45 @@ public class MyClient implements ClientModInitializer {
                     }
                 }
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+        }
         return 0;
     }
 
-    private static Object currentScreen(Minecraft mc) {
+    private static Object getScreen(Object mc) {
         try {
-            for (java.lang.reflect.Method m : mc.getClass().getMethods()) {
+            for (Method m : mc.getClass().getMethods()) {
                 if (m.getParameterCount() == 0
-                        && m.getName().toLowerCase().contains("screen")
-                        && !m.getReturnType().isPrimitive()) {
+                        && m.getReturnType().getSimpleName().contains("Screen")) {
                     return m.invoke(mc);
                 }
             }
-            for (java.lang.reflect.Field f : mc.getClass().getDeclaredFields()) {
+            for (Field f : mc.getClass().getDeclaredFields()) {
                 if (f.getType().getSimpleName().contains("Screen")) {
                     f.setAccessible(true);
                     return f.get(mc);
                 }
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+        }
         return null;
+    }
+
+    private static void setScreen(Object mc, Object screen) throws Exception {
+        for (Method m : mc.getClass().getMethods()) {
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length == 1 && p[0].getSimpleName().contains("Screen")) {
+                m.invoke(mc, screen);
+                return;
+            }
+        }
+        for (Method m : mc.getClass().getDeclaredMethods()) {
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length == 1 && p[0].getSimpleName().contains("Screen")) {
+                m.setAccessible(true);
+                m.invoke(mc, screen);
+                return;
+            }
+        }
     }
 }
