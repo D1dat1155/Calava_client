@@ -23,9 +23,11 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
-// Ядро CALAVA v3.1.
-// Главное: меню открывается командой в чате — набери .calava и Enter.
-// Плюс вотермарка, запасной опрос клавиш и диагностика в логе.
+// Ядро CALAVA v3.2.
+// Меню открывается командой в чате (.calava / !calava).
+// Открытие ОТЛОЖЕНО на 2 тика: экран чата после отправки сам
+// закрывается и перезаписывал наше меню — поэтому оно мигало и
+// исчезало. Теперь сначала закрывается чат, потом открывается GUI.
 public class MyClient implements ClientModInitializer {
 
     public static final Logger LOGGER = LoggerFactory.getLogger("calava");
@@ -38,11 +40,14 @@ public class MyClient implements ClientModInitializer {
     private static int heartbeat = 0;
     private static boolean hudLogged = false;
 
+    // сколько тиков подождать перед открытием меню после команды
+    private static int openQueued = 0;
+
     @Override
     public void onInitializeClient() {
         registerDefaults();
         ConfigManager.load();
-        LOGGER.info("CALAVA v3: мод загружен, модулей: {}", mm.getModules().size());
+        LOGGER.info("CALAVA v3.2: мод загружен, модулей: {}", mm.getModules().size());
 
         registerChatCommand();
         registerWatermark();
@@ -51,6 +56,15 @@ public class MyClient implements ClientModInitializer {
     }
 
     private static void tick(Minecraft mc) {
+        // отложенное открытие меню: 2 тика после команды,
+        // чтобы экран чата успел полностью закрыться
+        if (openQueued > 0) {
+            openQueued--;
+            if (openQueued == 0) {
+                openMenuNow();
+            }
+        }
+
         // тики включённых модулей
         try {
             for (Module m : mm.getModules()) {
@@ -90,12 +104,15 @@ public class MyClient implements ClientModInitializer {
 
     // ================= ОТКРЫТИЕ МЕНЮ =================
 
+    // Команда только ставит флаг — открытие случится через 2 тика.
     public static void openMenu() {
+        openQueued = 2;
+    }
+
+    private static void openMenuNow() {
         try {
             Minecraft mc = Minecraft.getInstance();
-            LOGGER.info("CALAVA: команда получена, открываю ClickGui");
-            // экран чата сейчас открыт — это нормально, просто
-            // заменяем его на ClickGui, без проверки getScreen
+            LOGGER.info("CALAVA: открываю ClickGui (отложенный запуск)");
             setScreen(mc, new ClickGui());
             cooldownUntil = System.currentTimeMillis() + 300;
             LOGGER.info("CALAVA: ClickGui открыт");
@@ -105,7 +122,7 @@ public class MyClient implements ClientModInitializer {
     }
 
     // Команда в чате: .calava / !calava — сообщение не уходит в чат,
-    // вместо этого открывается меню.
+    // вместо этого через 2 тика открывается меню.
     private static void registerChatCommand() {
         try {
             ClientSendMessageEvents.ALLOW_CHAT.register((message) -> {
