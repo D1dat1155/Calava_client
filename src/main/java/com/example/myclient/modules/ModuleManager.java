@@ -1,5 +1,6 @@
 package com.example.myclient.modules;
 
+import com.example.myclient.modules.impl.Crosshair;
 import com.example.myclient.modules.impl.Fullbright;
 import com.example.myclient.modules.impl.Sprint;
 
@@ -17,6 +18,7 @@ public class ModuleManager {
     public ModuleManager() {
         modules.add(new Sprint());
         modules.add(new Fullbright());
+        modules.add(new Crosshair());
         // новые модули добавляем сюда с указанием категории
     }
 
@@ -32,6 +34,16 @@ public class ModuleManager {
             }
         }
         return out;
+    }
+
+    // Поиск модуля по классу — чтобы прицел и свет могли спросить своё состояние
+    public <T extends Module> T get(Class<T> type) {
+        for (Module m : modules) {
+            if (type.isInstance(m)) {
+                return type.cast(m);
+            }
+        }
+        return null;
     }
 
     public List<String> getCategories() {
