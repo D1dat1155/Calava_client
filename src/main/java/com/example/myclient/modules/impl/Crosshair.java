@@ -2,23 +2,18 @@ package com.example.myclient.modules.impl;
 
 import com.example.myclient.MyClient;
 import com.example.myclient.modules.Module;
-import net.fabricmc.fabric.api.client.rendering.v1.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.VanillaHudElements;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
 
-// Crosshair: свой прицел по центру экрана. Регистрация через
-// HudElementRegistry — HudRenderCallback в 26.3 больше не существует.
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+// Crosshair: переключатель прицела. Сам рендер делает CrosshairHud
+// из пакета gui — он проверяет isActive(). Здесь только состояние
+// и вспомогательные методы для него.
 public class Crosshair extends Module {
-
-    private static final int COLOR = 0xFFE84BD7; // фирменный розовый CALAVA
 
     public Crosshair() {
         super("Visuals", "Crosshair", true);
-        HudElementRegistry.attachElementBefore(
-                VanillaHudElements.CHAT,
-                ResourceLocation.fromNamespaceAndPath("calava", "crosshair"),
-                (graphics, delta) -> render(graphics));
     }
 
     public static Crosshair get() {
@@ -28,21 +23,6 @@ public class Crosshair extends Module {
     public static boolean isActive() {
         Crosshair c = get();
         return c != null && c.isEnabled();
-    }
-
-    private void render(Object graphics) {
-        if (!isActive()) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || guiHidden(mc)) {
-            return;
-        }
-        int cx = scaledSize(mc, true) / 2;
-        int cy = scaledSize(mc, false) / 2;
-        // перекрестие: горизонтальная и вертикальная полосы
-        graphics.fill(cx - 5, cy, cx + 6, cy + 1, COLOR);
-        graphics.fill(cx, cy - 5, cx + 1, cy + 6, COLOR);
     }
 
     // ---- отражение вместо переименованных API ----
