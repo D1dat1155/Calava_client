@@ -51,7 +51,7 @@ public abstract class Module {
     public void tick() {
     }
 
-    // Дополнительные хуки, если где-то в коде используются
+    // Дополнительные хуки
     protected void onEnable() {
     }
 
