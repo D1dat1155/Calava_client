@@ -1,7 +1,7 @@
 package com.example.myclient.modules;
 
-// Базовый модуль CALAVA. Логику конкретных функций держат миксины,
-// которые читают isEnabled() — поэтому классу достаточно состояния.
+// Базовый модуль CALAVA. Поддерживает и двухаргументный, и
+// трёхаргументный конструктор (третий — включён ли мод по умолчанию).
 public abstract class Module {
 
     private final String name;
@@ -9,8 +9,13 @@ public abstract class Module {
     private boolean enabled;
 
     protected Module(String name, String category) {
+        this(name, category, false);
+    }
+
+    protected Module(String name, String category, boolean enabledByDefault) {
         this.name = name;
         this.category = category;
+        this.enabled = enabledByDefault;
     }
 
     public String getName() {
@@ -27,10 +32,30 @@ public abstract class Module {
 
     public void toggle() {
         enabled = !enabled;
+        if (enabled) {
+            onEnable();
+        } else {
+            onDisable();
+        }
         onToggle(enabled);
     }
 
+    public void setEnabled(boolean value) {
+        if (enabled != value) {
+            toggle();
+        }
+    }
+
+    // Хуки, которые могут переопределять модули
+    protected void onEnable() {
+    }
+
+    protected void onDisable() {
+    }
+
     protected void onToggle(boolean now) {
-        // переопределяется при необходимости
+    }
+
+    public void onTick() {
     }
 }
