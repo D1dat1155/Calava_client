@@ -7,6 +7,7 @@ import com.example.myclient.music.MusicManager;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -16,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 // ClickGui CALAVA: открывается по правому Shift. Рендер — через
-// extractRenderState (render() в 26.3 больше не переопределяется),
-// ввод — через события MouseButtonEvent/KeyEvent.
+// extractRenderState, ввод — через события MouseButtonEvent/KeyEvent,
+// для ввода текста — CharacterEvent.
 public class ClickGui extends Screen {
 
     private static final int PANEL_W = 110;
@@ -138,10 +139,8 @@ public class ClickGui extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        double mxX = numOf(click, "x", "getX", "mouseX");
-        double myY = numOf(click, "y", "getY", "mouseY");
-        int mx = (int) mxX;
-        int my = (int) myY;
+        int mx = (int) numOf(click, "x", "getX", "mouseX");
+        int my = (int) numOf(click, "y", "getY", "mouseY");
 
         for (Panel p : panels) {
             if (in(p.x, p.y, PANEL_W, HEADER_H, mx, my)) {
@@ -185,7 +184,7 @@ public class ClickGui extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        int keyCode = numOf(event, "key", "getKey", "keyCode", "getKeyCode").intValue();
+        int keyCode = (int) numOf(event, "key", "getKey", "keyCode", "getKeyCode");
         if (searchMode) {
             if (keyCode == 256) {
                 searchMode = false;
@@ -204,7 +203,7 @@ public class ClickGui extends Screen {
     }
 
     @Override
-    public boolean charTyped(KeyEvent event) {
+    public boolean charTyped(CharacterEvent event) {
         if (searchMode) {
             char ch = charOf(event);
             if (ch != 0) {
