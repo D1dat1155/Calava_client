@@ -4,10 +4,6 @@ import com.example.myclient.config.ConfigManager;
 import com.example.myclient.gui.ClickGui;
 import com.example.myclient.modules.Module;
 import com.example.myclient.modules.ModuleManager;
-import com.example.myclient.modules.impl.Crosshair;
-import com.example.myclient.modules.impl.Fullbright;
-import com.example.myclient.modules.impl.Sprint;
-import com.example.myclient.modules.impl.TargetHud;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -22,7 +18,7 @@ import java.lang.reflect.Method;
 
 // Ядро CALAVA. Регистрирует модули, каждый тик вызывает tick()
 // включённых модулей, раз в 20 секунд сохраняет конфиг,
-// открывает ClickGui по правому Shift.
+// открывает ClickGui по правому Shift / G / B.
 // GLFW и методы окна/экрана дергаются через отражение — компилятору
 // класс GLFW не нужен, а имена методов не зависят от маппингов.
 public class MyClient implements ClientModInitializer {
@@ -34,6 +30,8 @@ public class MyClient implements ClientModInitializer {
 
     private static long cooldownUntil = 0L;
     private static int saveTimer = 0;
+    private static boolean diagLogged = false;
+    private static long windowCache = 0L;
 
     @Override
     public void onInitializeClient() {
@@ -66,7 +64,7 @@ public class MyClient implements ClientModInitializer {
             if (System.currentTimeMillis() < cooldownUntil) {
                 return;
             }
-            if (!keyRightShift()) {
+            if (!anyHotkeyPressed()) {
                 return;
             }
             if (getScreen(mc) == null) {
@@ -81,28 +79,46 @@ public class MyClient implements ClientModInitializer {
     // ---------- регистрация модулей ----------
 
     private static void registerDefaults() {
-        mm.register(new Sprint());
-        mm.register(new Fullbright());
-        mm.register(new Crosshair());
-        mm.register(new TargetHud());
+        mm.register(new com.example.myclient.modules.impl.Sprint());
+        mm.register(new com.example.myclient.modules.impl.Fullbright());
+        mm.register(new com.example.myclient.modules.impl.Crosshair());
+        mm.register(new com.example.myclient.modules.impl.TargetHud());
     }
 
     // ---------- GLFW через отражение ----------
 
-    private static boolean keyRightShift() {
+    private static boolean anyHotkeyPressed() {
         try {
             Class<?> glfw = Class.forName("org.lwjgl.glfw.GLFW");
-            int keyCode = glfw.getField("GLFW_KEY_RIGHT_SHIFT").getInt(null);
-            int pressVal = glfw.getField("GLFW_PRESS").getInt(null);
             long win = windowHandle(mcInstance());
+
+            if (!diagLogged) {
+                diagLogged = true;
+                LOGGER.info("CALAVA: хоткей-диагностика: окно = {}", win != 0 ? "найдено" : "НЕ найдено");
+            }
             if (win == 0) {
                 return false;
             }
+            windowCache = win;
+
+            String[] keys = {"GLFW_KEY_RIGHT_SHIFT", "GLFW_KEY_G", "GLFW_KEY_B"};
             Method m = glfw.getMethod("glfwGetKey", long.class, int.class);
-            return ((Integer) m.invoke(null, win, keyCode)) == pressVal;
+            Object pressVal = glfw.getField("GLFW_PRESS").get(null);
+
+            for (String k : keys) {
+                int code = glfw.getField(k).getInt(null);
+                int state = ((Integer) m.invoke(null, win, code));
+                if (state == ((Integer) pressVal)) {
+                    return true;
+                }
+            }
         } catch (Throwable t) {
-            return false;
+            if (!diagLogged) {
+                diagLogged = true;
+                LOGGER.warn("CALAVA: хоткей не поднялся вообще", t);
+            }
         }
+        return false;
     }
 
     private static Object mcInstance() throws Exception {
@@ -113,11 +129,12 @@ public class MyClient implements ClientModInitializer {
     // ---------- окно и экран через отражение ----------
 
     private static long windowHandle(Object mc) {
+        long h = 0;
         try {
             for (Method m : mc.getClass().getMethods()) {
                 if (m.getParameterCount() == 0
                         && m.getReturnType().getSimpleName().contains("Window")) {
-                    long h = handleOf(m.invoke(mc));
+                    h = handleOf(m.invoke(mc));
                     if (h != 0) {
                         return h;
                     }
@@ -126,7 +143,7 @@ public class MyClient implements ClientModInitializer {
             for (Field f : mc.getClass().getDeclaredFields()) {
                 if (f.getType().getSimpleName().contains("Window")) {
                     f.setAccessible(true);
-                    long h = handleOf(f.get(mc));
+                    h = handleOf(f.get(mc));
                     if (h != 0) {
                         return h;
                     }
@@ -134,7 +151,7 @@ public class MyClient implements ClientModInitializer {
             }
         } catch (Throwable ignored) {
         }
-        return 0;
+        return windowCache;
     }
 
     private static long handleOf(Object window) {
