@@ -1,22 +1,16 @@
 package com.example.myclient.modules;
 
-import com.example.myclient.config.ConfigManager;
-
+// Базовый модуль CALAVA. Логику конкретных функций держат миксины,
+// которые читают isEnabled() — поэтому классу достаточно состояния.
 public abstract class Module {
 
-    private final String category;
     private final String name;
+    private final String category;
     private boolean enabled;
 
-    public Module(String category, String name) {
-        this(category, name, false);
-    }
-
-    // Конструктор с начальным состоянием — модуль может быть включён сразу
-    public Module(String category, String name, boolean enabled) {
-        this.category = category;
+    protected Module(String name, String category) {
         this.name = name;
-        this.enabled = enabled;
+        this.category = category;
     }
 
     public String getName() {
@@ -33,28 +27,10 @@ public abstract class Module {
 
     public void toggle() {
         enabled = !enabled;
-        if (enabled) {
-            onEnable();
-        } else {
-            onDisable();
-        }
-        // Мгновенно сохраняем новое состояние в конфиг
-        ConfigManager.save();
+        onToggle(enabled);
     }
 
-    // Вызывается каждый тик, только пока модуль включён
-    public void onTick() {
-        if (enabled) {
-            tick();
-        }
-    }
-
-    protected void onEnable() {
-    }
-
-    protected void onDisable() {
-    }
-
-    protected void tick() {
+    protected void onToggle(boolean now) {
+        // переопределяется при необходимости
     }
 }
