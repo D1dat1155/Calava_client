@@ -2,289 +2,203 @@ package com.example.myclient.gui;
 
 import com.example.myclient.MyClient;
 import com.example.myclient.modules.Module;
+import com.example.myclient.modules.ModuleManager;
 import com.example.myclient.music.MusicManager;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+// ClickGui CALAVA: открывается по правому Shift.
+// Панели по категориям слева, панель Music справа.
+// Клик по заголовку — свернуть/развернуть, по строке — включить модуль.
 public class ClickGui extends Screen {
 
-    private static final int PANEL_W = 140;
-    private static final int GAP = 8;
-    private static final int HEADER_H = 24;
-    private static final int ROW_H = 22;
-    private static final int PAD = 6;
-    private static final int RADIUS = 2;
+    private static final int PANEL_W = 110;
+    private static final int MUSIC_W = 150;
+    private static final int ROW_H = 14;
+    private static final int HEADER_H = 14;
 
-    // Чёрное стекло
-    private static final int BG = 0xC9000000;
-    private static final int SHINE = 0x30FFFFFF;
-    private static final int BORDER = 0x40FFFFFF;
-    private static final int HEADER = 0x1CFFFFFF;
-    private static final int ROW = 0x10FFFFFF;
-    private static final int ROW_HOVER = 0x30FFFFFF;
-    private static final int ACCENT = 0xFF7C9CFF;
-    private static final int TEXT = 0xFFF2F4FA;
-    private static final int TEXT_DIM = 0x90FFFFFF;
+    private static final int BG = 0xE00D0D12;
+    private static final int HEADER = 0xE0471F6B;
+    private static final int HOVER = 0xE01C1C24;
+    private static final int TEXT = 0xFFEDEDF2;
+    private static final int DIM = 0xFF9A9AA6;
+    private static final int ACCENT = 0xFF7BFFB0;
 
-    // Панель музыки
-    private static final String MUSIC_CAT = "Music";
-    private static final int MAX_TRACK_ROWS = 6;
+    private final ModuleManager mm;
+    private final List<Panel> panels = new ArrayList<>();
+    private final MusicManager music = MusicManager.INSTANCE;
 
-    private final List<String> categories = MyClient.moduleManager.getCategories();
-    private final List<File> tracks = new ArrayList<>();
-    private int panelH;
+    private int musicX;
+    private final int musicY = 10;
+    private boolean searchMode = false;
+    private String query = "";
 
     public ClickGui() {
-        super(Component.literal("Calava Client"));
-    }
-
-    // +1 — панель Music
-    private int panelsTotalWidth() {
-        int n = categories.size() + 1;
-        return n * PANEL_W + (n - 1) * GAP;
-    }
-
-    private int musicRows() {
-        int n = Math.max(tracks.size(), 1);
-        if (n > MAX_TRACK_ROWS) {
-            n = MAX_TRACK_ROWS;
-        }
-        return n + 2; // + Стоп + Повтор
-    }
-
-    // Панели высокие всегда: минимум — половина высоты экрана
-    private int computePanelH() {
-        int max = this.height / 2;
-        for (String c : categories) {
-            max = Math.max(max,
-                    HEADER_H + PAD * 2 + MyClient.moduleManager.getByCategory(c).size() * ROW_H);
-        }
-        max = Math.max(max, HEADER_H + PAD * 2 + musicRows() * ROW_H);
-        return max;
-    }
-
-    private int firstPanelX() {
-        return (this.width - panelsTotalWidth()) / 2;
-    }
-
-    private int panelsY() {
-        return (this.height - panelH) / 2;
-    }
-
-    // Прямоугольник со скруглёнными углами: три наложенных прямоугольника
-    private static void rrect(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
-        g.fill(x + RADIUS, y, x + w - RADIUS, y + h, color);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, color);
-        g.fill(x, y + RADIUS, x + w, y + h - RADIUS, color);
+        super(Component.literal("CALAVA ClickGui"));
+        this.mm = MyClient.mm;
     }
 
     @Override
     protected void init() {
-        super.init();
-        MusicManager.get().refresh();
-        tracks.clear();
-        tracks.addAll(MusicManager.get().tracks());
-        panelH = computePanelH();
-
-        int x = firstPanelX();
-        for (String cat : categories) {
-            List<Module> mods = MyClient.moduleManager.getByCategory(cat);
-            int ry = panelsY() + HEADER_H + PAD;
-            for (Module m : mods) {
-                Button btn = Button.builder(Component.empty(), b -> m.toggle())
-                        .bounds(x + 2, ry, PANEL_W - 4, ROW_H)
-                        .build();
-                btn.setAlpha(0f);
-                addRenderableWidget(btn);
-                ry += ROW_H;
-            }
-            x += PANEL_W + GAP;
+        panels.clear();
+        int x = 10;
+        for (String cat : mm.getCategories()) {
+            panels.add(new Panel(cat, x, 10));
+            x += PANEL_W + 8;
         }
+        musicX = this.width - MUSIC_W - 10;
+        music.refresh();
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        graphics.fill(0, 0, this.width, this.height, 0x66000000);
+    public void render(GuiGraphics gui, int mouseX, int mouseY, float delta) {
+        // затемнение фона
+        gui.fill(0, 0, this.width, this.height, 0x80101010);
 
-        int x = firstPanelX();
-        int y = panelsY();
-
-        for (String cat : categories) {
-            List<Module> mods = MyClient.moduleManager.getByCategory(cat);
-
-            rrect(graphics, x, y, PANEL_W, panelH, BORDER);
-            rrect(graphics, x + 1, y + 1, PANEL_W - 2, panelH - 2, BG);
-
-            graphics.fill(x + 2, y + 1, x + PANEL_W - 2, y + HEADER_H, HEADER);
-            graphics.fill(x + RADIUS, y + HEADER_H, x + PANEL_W - RADIUS, y + HEADER_H + 1, SHINE);
-
-            Component title = Component.literal(cat);
-            graphics.text(this.font, title,
-                    x + (PANEL_W - this.font.width(title)) / 2, y + 7, TEXT);
-
-            int ry = y + HEADER_H + PAD;
-            for (Module m : mods) {
-                boolean hover = mouseX >= x + 2 && mouseX <= x + PANEL_W - 2
-                        && mouseY >= ry && mouseY < ry + ROW_H;
-                graphics.fill(x + 3, ry, x + PANEL_W - 3, ry + ROW_H - 2,
-                        hover ? ROW_HOVER : ROW);
-
-                if (m.isEnabled()) {
-                    graphics.fill(x + 3, ry, x + 6, ry + ROW_H - 2, ACCENT);
-                }
-
-                graphics.text(this.font, Component.literal(m.getName()),
-                        x + 9, ry + 6, m.isEnabled() ? ACCENT : TEXT);
-                graphics.text(this.font, Component.literal("-"),
-                        x + PANEL_W - 12, ry + 6, TEXT_DIM);
-                ry += ROW_H;
-            }
-
-            x += PANEL_W + GAP;
+        for (Panel p : panels) {
+            drawPanel(gui, p, mouseX, mouseY);
         }
+        drawMusic(gui, mouseX, mouseY);
+    }
 
-        // ---------- панель Music ----------
-        rrect(graphics, x, y, PANEL_W, panelH, BORDER);
-        rrect(graphics, x + 1, y + 1, PANEL_W - 2, panelH - 2, BG);
-        graphics.fill(x + 2, y + 1, x + PANEL_W - 2, y + HEADER_H, HEADER);
-        graphics.fill(x + RADIUS, y + HEADER_H, x + PANEL_W - RADIUS, y + HEADER_H + 1, SHINE);
+    private void drawPanel(GuiGraphics gui, Panel p, int mx, int my) {
+        boolean h = in(p.x, p.y, PANEL_W, HEADER_H, mx, my);
+        gui.fill(p.x, p.y, p.x + PANEL_W, p.y + HEADER_H, h ? HOVER : HEADER);
+        gui.drawString(this.font, (p.open ? "" : "+ ") + p.category, p.x + 4, p.y + 3, TEXT);
 
-        Component mTitle = Component.literal(MUSIC_CAT);
-        graphics.text(this.font, mTitle,
-                x + (PANEL_W - this.font.width(mTitle)) / 2, y + 7, TEXT);
-
-        int ry = y + HEADER_H + PAD;
-
-        if (tracks.isEmpty()) {
-            graphics.fill(x + 3, ry, x + PANEL_W - 3, ry + ROW_H - 2, ROW);
-            Component hint = Component.literal("нет .wav");
-            graphics.text(this.font, hint, x + 9, ry + 6, TEXT_DIM);
+        if (!p.open) {
+            return;
+        }
+        int ry = p.y + HEADER_H;
+        for (Module m : p.modules) {
+            boolean hover = in(p.x, ry, PANEL_W, ROW_H, mx, my);
+            gui.fill(p.x, ry, p.x + PANEL_W, ry + ROW_H, hover ? HOVER : BG);
+            gui.drawString(this.font, m.getName(), p.x + 4, ry + 3,
+                    m.isEnabled() ? ACCENT : DIM);
             ry += ROW_H;
         }
+    }
 
-        int shown = Math.min(tracks.size(), MAX_TRACK_ROWS);
+    private void drawMusic(GuiGraphics gui, int mx, int my) {
+        boolean h = in(musicX, musicY, MUSIC_W, HEADER_H, mx, my);
+        gui.fill(musicX, musicY, musicX + MUSIC_W, musicY + HEADER_H, h ? HOVER : HEADER);
+        gui.drawString(this.font, "Music", musicX + 4, musicY + 3, TEXT);
+
+        int ry = musicY + HEADER_H;
+
+        // строка поиска / кнопка «Поиск песен >>»
+        boolean hoverSearch = in(musicX, ry, MUSIC_W, ROW_H, mx, my);
+        gui.fill(musicX, ry, musicX + MUSIC_W, ry + ROW_H, hoverSearch ? HOVER : BG);
+        String label = searchMode ? ("> " + query + "_") : "Поиск песен >>";
+        gui.drawString(this.font, label, musicX + 4, ry + 3,
+                searchMode ? TEXT : DIM);
+        ry += ROW_H;
+
+        // список треков (не больше 8 видимых)
+        int shown = Math.min(8, music.getVisible().size());
         for (int i = 0; i < shown; i++) {
-            boolean cur = MusicManager.get().current() == i;
-            boolean playing = cur && MusicManager.get().playing();
-            boolean hover = mouseX >= x + 3 && mouseX <= x + PANEL_W - 3
-                    && mouseY >= ry && mouseY < ry + ROW_H;
-            graphics.fill(x + 3, ry, x + PANEL_W - 3, ry + ROW_H - 2,
-                    hover ? ROW_HOVER : ROW);
-
-            if (playing) {
-                graphics.fill(x + 3, ry, x + 6, ry + ROW_H - 2, ACCENT);
-            }
-
-            String nm = (playing ? ">> " : "") + MusicManager.get().name(i);
-            if (nm.length() > 16) {
-                nm = nm.substring(0, 13) + "...";
-            }
-            graphics.text(this.font, Component.literal(nm),
-                    x + 9, ry + 6, playing ? ACCENT : TEXT);
+            String track = music.getVisible().get(i);
+            boolean hoverTrack = in(musicX, ry, MUSIC_W, ROW_H, mx, my);
+            gui.fill(musicX, ry, musicX + MUSIC_W, ry + ROW_H, hoverTrack ? HOVER : BG);
+            String prefix = music.isPlaying(track) ? "▮ " : "  ";
+            String shortName = fit(track, MUSIC_W - 16);
+            gui.drawString(this.font, prefix + shortName, musicX + 4, ry + 3,
+                    music.isPlaying(track) ? ACCENT : TEXT);
             ry += ROW_H;
         }
+        if (music.getVisible().isEmpty()) {
+            gui.drawString(this.font, "нет треков", musicX + 4, ry + 3, DIM);
+        }
+    }
 
-        // строка «Стоп»
-        graphics.fill(x + 3, ry, x + PANEL_W - 3, ry + ROW_H - 2, ROW);
-        graphics.text(this.font, Component.literal("Стоп"), x + 9, ry + 6, TEXT);
-        ry += ROW_H;
+    private static String fit(String s, int maxChars) {
+        return s.length() <= maxChars ? s : s.substring(0, Math.max(0, maxChars - 1)) + "…";
+    }
 
-        // строка «Повтор»
-        graphics.fill(x + 3, ry, x + PANEL_W - 3, ry + ROW_H - 2, ROW);
-        graphics.text(this.font,
-                Component.literal("Повтор: " + (MusicManager.get().loopEnabled() ? "вкл" : "выкл")),
-                x + 9, ry + 6, MusicManager.get().loopEnabled() ? ACCENT : TEXT);
-        ry += ROW_H;
-
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    private static boolean in(int x, int y, int w, int h, int mx, int my) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (super.mouseClicked(click, doubled)) {
-            return true;
-        }
-        if (click.button() == 0) {
-            int mx = (int) click.x();
-            int my = (int) click.y();
-            int x = firstPanelX();
-            int y = panelsY();
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int mx = (int) mouseX;
+        int my = (int) mouseY;
 
-            for (String cat : categories) {
-                boolean insidePanel = mx >= x && mx <= x + PANEL_W
-                        && my >= y && my <= y + panelH;
-
-                if (insidePanel) {
-                    int ry = y + HEADER_H + PAD;
-                    for (Module m : MyClient.moduleManager.getByCategory(cat)) {
-                        if (my >= ry && my < ry + ROW_H) {
-                            m.toggle();
-                            return true;
-                        }
-                        ry += ROW_H;
-                    }
-                    return true;
-                }
-                x += PANEL_W + GAP;
+        for (Panel p : panels) {
+            if (in(p.x, p.y, PANEL_W, HEADER_H, mx, my)) {
+                p.open = !p.open;
+                return true;
             }
-
-            // клики по панели Music
-            boolean insideMusic = mx >= x && mx <= x + PANEL_W
-                    && my >= y && my <= y + panelH;
-            if (insideMusic) {
-                int ry = y + HEADER_H + PAD;
-                if (tracks.isEmpty()) {
-                    ry += ROW_H;
-                }
-                int shown = Math.min(tracks.size(), MAX_TRACK_ROWS);
-                for (int i = 0; i < shown; i++) {
-                    if (my >= ry && my < ry + ROW_H) {
-                        if (MusicManager.get().current() == i && MusicManager.get().playing()) {
-                            MusicManager.get().stop();
-                        } else {
-                            MusicManager.get().play(i);
-                        }
+            if (p.open) {
+                int ry = p.y + HEADER_H;
+                for (Module m : p.modules) {
+                    if (in(p.x, ry, PANEL_W, ROW_H, mx, my)) {
+                        m.toggle();
                         return true;
                     }
                     ry += ROW_H;
                 }
-                if (my >= ry && my < ry + ROW_H) {
-                    MusicManager.get().stop();
-                    return true;
-                }
-                ry += ROW_H;
-                if (my >= ry && my < ry + ROW_H) {
-                    MusicManager.get().toggleLoop();
-                    return true;
+            }
+        }
+
+        int ry = musicY;
+        if (in(musicX, ry, MUSIC_W, HEADER_H, mx, my)) {
+            searchMode = !searchMode;
+            if (!searchMode) {
+                query = "";
+                music.applyFilter(query);
+            }
+            return true;
+        }
+        ry += HEADER_H;
+        if (searchMode) {
+            ry += ROW_H; // строка ввода — клики не нужны
+        }
+        int shown = Math.min(8, music.getVisible().size());
+        for (int i = 0; i < shown; i++) {
+            if (in(musicX, ry, MUSIC_W, ROW_H, mx, my)) {
+                music.toggle(music.getVisible().get(i));
+                return true;
+            }
+            ry += ROW_H;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (searchMode) {
+            if (keyCode == 256) { // ESC — выйти из поиска
+                searchMode = false;
+                query = "";
+                music.applyFilter(query);
+                return true;
+            }
+            if (keyCode == 259) { // Backspace
+                if (!query.isEmpty()) {
+                    query = query.substring(0, query.length() - 1);
+                    music.applyFilter(query);
                 }
                 return true;
             }
-
-            this.onClose();
-            return true;
+            return true; // не даём ESC и прочее сбить режим поиска
         }
-        return super.mouseClicked(click, doubled);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean keyPressed(KeyEvent input) {
-        if (input.key() == 82) { // R
-            this.onClose();
+    public boolean charTyped(char ch, int modifiers) {
+        if (searchMode) {
+            query += ch;
+            music.applyFilter(query);
             return true;
         }
-        return super.keyPressed(input);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+        return super.charTyped(ch, modifiers);
     }
 }
