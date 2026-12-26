@@ -16,12 +16,11 @@ repositories {
 }
 
 dependencies {
-    // ---- эти строки бери ИЗ СВОЕГО текущего build.gradle ----
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    // Маппинги yarn не нужны: начиная с 26.1 игра деобфусцирована,
+    // и Loom работает напрямую с официальным jar.
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    // ----------------------------------------------------------
 
     // mp3-плеер для музыки CALAVA
     implementation("javazoom:jlayer:1.0.1")
