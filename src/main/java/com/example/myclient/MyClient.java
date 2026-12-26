@@ -1,6 +1,7 @@
 package com.example.myclient;
 
 import com.example.myclient.gui.ClickGui;
+import com.example.myclient.gui.CrosshairHud;
 import com.example.myclient.modules.ModuleManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.Command;
@@ -11,6 +12,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -19,16 +21,12 @@ import org.slf4j.LoggerFactory;
 @Environment(EnvType.CLIENT)
 public class MyClient implements ClientModInitializer {
 
-    // Громкая метка в логе — по слову CALAVA легко найти наши строки
     public static final Logger LOGGER = LoggerFactory.getLogger("CalavaClient");
 
     public static KeyMapping openMenu;
     public static ModuleManager moduleManager;
 
-    // R — код 82
     private static final int KEY_R = 82;
-
-    // Флаг «надо открыть меню на следующем тике»
     private static boolean pendingOpen = false;
 
     @Override
@@ -47,8 +45,6 @@ public class MyClient implements ClientModInitializer {
                 category
         ));
 
-        // Команда НЕ открывает меню сразу: чат закроется и утащит меню за собой.
-        // Ставим флаг, а меню откроем на следующем тике, когда чат уже закрыт
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("calava").executes(ctx -> {
                     pendingOpen = true;
@@ -56,19 +52,21 @@ public class MyClient implements ClientModInitializer {
                 }))
         );
 
+        // Слой HUD для нашего прицела — рисуется поверх всего интерфейса
+        HudElementRegistry.addLast(
+                Identifier.fromNamespaceAndPath("myclient", "crosshair"),
+                (graphics, tickCounter) -> CrosshairHud.render(graphics)
+        );
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             moduleManager.onTick();
 
-            // Меню из команды: открываем, когда чат уже точно закрылся
             if (pendingOpen) {
                 pendingOpen = false;
-                LOGGER.info("CALAVA: открываю меню");
                 client.setScreenAndShow(new ClickGui());
             }
 
-            // Меню по клавише (для тех, у кого есть клавиатура)
             while (openMenu.consumeClick()) {
-                LOGGER.info("CALAVA: открываю меню по клавише");
                 client.setScreenAndShow(new ClickGui());
             }
         });
