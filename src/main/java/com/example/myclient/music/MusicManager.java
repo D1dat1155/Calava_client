@@ -1,122 +1,116 @@
 package com.example.myclient.music;
 
+import javazoom.jl.player.Player;
+
+import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.Clip;
-
-// Плеер CALAVA: играет .wav-файлы из папки calava/music
-// в папке игры. Только стандартная Java-звук — компилируется всегда.
+// Музыка CALAVA: читает mp3 из папки calava_music в директории игры,
+// играет по кругу, умеет фильтровать список по строке поиска.
 public class MusicManager {
 
-    private static final MusicManager INSTANCE = new MusicManager();
+    public static final MusicManager INSTANCE = new MusicManager();
 
-    private final List<File> tracks = new ArrayList<>();
-    private Clip clip;
-    private int index = -1;
-    private boolean loop;
+    private static final String DIR = "calava_music";
 
-    private MusicManager() {
-    }
-
-    public static MusicManager get() {
-        return INSTANCE;
-    }
-
-    public File folder() {
-        File f = new File(System.getProperty("user.dir"), "calava/music");
-        if (!f.exists()) {
-            f.mkdirs();
-        }
-        return f;
-    }
+    private final List<String> tracks = new ArrayList<>();
+    private final List<String> visible = new ArrayList<>();
+    private volatile String playing;
+    private volatile BufferedInputStream current;
 
     public void refresh() {
         tracks.clear();
-        File[] files = folder().listFiles(
-                (d, n) -> n.toLowerCase().endsWith(".wav"));
+        File dir = new File(DIR);
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        File[] files = dir.listFiles();
         if (files != null) {
-            Arrays.sort(files);
-            tracks.addAll(Arrays.asList(files));
+            for (File f : files) {
+                if (f.getName().toLowerCase().endsWith(".mp3")) {
+                    tracks.add(f.getName());
+                }
+            }
+        }
+        tracks.sort(String.CASE_INSENSITIVE_ORDER);
+        applyFilter("");
+    }
+
+    public void applyFilter(String query) {
+        visible.clear();
+        String q = query == null ? "" : query.trim().toLowerCase();
+        for (String t : tracks) {
+            if (q.isEmpty() || t.toLowerCase().contains(q)) {
+                visible.add(t);
+            }
         }
     }
 
-    public List<File> tracks() {
-        return new ArrayList<>(tracks);
+    public List<String> getVisible() {
+        return visible;
     }
 
-    public int current() {
-        return index;
+    public String getPlaying() {
+        return playing;
     }
 
-    public boolean playing() {
-        return clip != null && clip.isRunning();
+    public boolean isPlaying(String name) {
+        return name != null && name.equals(playing);
     }
 
-    public void play(int i) {
-        stop();
-        if (i < 0 || i >= tracks.size()) {
+    public void toggle(String name) {
+        if (isPlaying(name)) {
+            stop();
             return;
         }
-        index = i;
-        try {
-            AudioInputStream in = AudioSystem.getAudioInputStream(tracks.get(i));
-            clip = AudioSystem.getClip();
-            clip.open(in);
-            if (loop) {
-                clip.loop(Clip.LOOP_CONTINUOUSLY);
-            }
-            clip.start();
-        } catch (Exception e) {
-            System.out.println("CALAVA-MUSIC: не удалось проиграть "
-                    + tracks.get(i).getName() + ": " + e);
-            clip = null;
-            index = -1;
+        stop();
+        File f = new File(DIR, name);
+        if (!f.exists()) {
+            return;
         }
+        playing = name;
+        Thread thread = new Thread(() -> playLoop(f), "calava-music");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     public void stop() {
-        if (clip != null) {
-            clip.stop();
-            clip.close();
-            clip = null;
-        }
-    }
-
-    public void next() {
-        refresh();
-        play(tracks.isEmpty() ? -1 : (index + 1) % tracks.size());
-    }
-
-    public void prev() {
-        refresh();
-        play(tracks.isEmpty() ? -1 : (index - 1 + tracks.size()) % tracks.size());
-    }
-
-    public void toggleLoop() {
-        loop = !loop;
-        if (clip != null && index >= 0) {
-            if (loop) {
-                clip.loop(Clip.LOOP_CONTINUOUSLY);
-            } else {
-                clip.loop(0);
+        playing = null;
+        BufferedInputStream stream = current;
+        current = null;
+        if (stream != null) {
+            try {
+                stream.close(); // JLayer прервётся исключением — это штатно
+            } catch (IOException ignored) {
             }
         }
     }
 
-    public boolean loopEnabled() {
-        return loop;
-    }
-
-    public String name(int i) {
-        if (i < 0 || i >= tracks.size()) {
-            return "";
+    private void playLoop(File f) {
+        String name = f.getName();
+        while (playing != null && playing.equals(name)) {
+            try {
+                BufferedInputStream bis = new BufferedInputStream(new FileInputStream(f));
+                current = bis;
+                new Player(bis).play();
+            } catch (Throwable ignored) {
+                // поток закрыли снаружи или ошибка декодирования — выходим
+            }
+            if (playing == null || !playing.equals(name)) {
+                break;
+            }
+            // трек кончился — играем по кругу
         }
-        String n = tracks.get(i).getName();
-        return n.endsWith(".wav") ? n.substring(0, n.length() - 4) : n;
+        try {
+            if (current != null) {
+                current.close();
+            }
+        } catch (IOException ignored) {
+        }
+        current = null;
     }
 }
