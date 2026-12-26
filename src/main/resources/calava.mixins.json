@@ -5,7 +5,8 @@
   "client": [
     "GuiMixin",
     "LightTextureMixin",
-    "ScreenMixin"
+    "ScreenMixin",
+    "TitleScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1
