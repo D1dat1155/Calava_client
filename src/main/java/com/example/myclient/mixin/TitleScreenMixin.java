@@ -87,8 +87,6 @@ public abstract class TitleScreenMixin {
 
         if (musicOpen) {
             if (music.click(mx, my)) {
-                // клик по «Назад» здесь не отличим от остальных,
-                // поэтому закрываем оверлей кнопкой в списке controls
                 cir.setReturnValue(true);
             }
             return;
@@ -109,6 +107,10 @@ public abstract class TitleScreenMixin {
             }
         }
     }
+
+    // «Назад» в плеере: клик по нижней зоне панели управления
+    // обрабатывается самим MusicScreen, закрытие оверлея — по кнопке «Назад».
+    // Пока не отличаем её в клике: закрытие добавим после дампа событий.
 
     private static void openScreen(String className) {
         try {
@@ -145,8 +147,7 @@ public abstract class TitleScreenMixin {
     private static Object screenOf(Object mc) {
         try {
             for (Field f : mc.getClass().getFields()) {
-                if (f.getType().getSimpleName().contains("Screen")
-                        && java.awt.geom.Rectangle2D.class != f.getType()) {
+                if (f.getType().getSimpleName().contains("Screen")) {
                     return f.get(mc);
                 }
             }
@@ -218,7 +219,8 @@ public abstract class TitleScreenMixin {
 
     private static int dbl(Object h, String token) {
         for (Method m : h.getClass().getMethods()) {
-            if (m.getParameterCount() == 0 && Number.class.isAssignableFrom(m.getReturnType())
+            if (m.getParameterCount() == 0
+                    && Number.class.isAssignableFrom(m.getReturnType())
                     && m.getName().toLowerCase().contains(token)) {
                 try {
                     return (int) ((Number) m.invoke(h)).doubleValue();
@@ -243,13 +245,6 @@ public abstract class TitleScreenMixin {
     }
 
     private static double[] cursorOf(Object event) {
-        for (Method m : event.getClass().getMethods()) {
-            String n = m.getName().toLowerCase();
-            if (m.getParameterCount() == 0 && Number.class.isAssignableFrom(m.getReturnType())
-                    && (n.contains("x") || n.contains("y"))) {
-                // ниже собираем пару координат двумя отдельными методами
-            }
-        }
         Double x = coord(event, "x"), y = coord(event, "y");
         if (x == null || y == null) return null;
         return new double[]{x, y};
@@ -258,7 +253,8 @@ public abstract class TitleScreenMixin {
     private static Double coord(Object event, String axis) {
         for (Method m : event.getClass().getMethods()) {
             String n = m.getName().toLowerCase();
-            if (m.getParameterCount() == 0 && Number.class.isAssignableFrom(m.getReturnType())
+            if (m.getParameterCount() == 0
+                    && Number.class.isAssignableFrom(m.getReturnType())
                     && n.contains(axis)) {
                 try {
                     return ((Number) m.invoke(event)).doubleValue();
@@ -287,7 +283,9 @@ public abstract class TitleScreenMixin {
         try {
             Object mc = Minecraft.getInstance();
             for (Field f : mc.getClass().getFields()) {
-                if (f.getType().getSimpleName().toLowerCase().contains("font")) return f.get(mc);
+                if (f.getType().getSimpleName().toLowerCase().contains("font")) {
+                    return f.get(mc);
+                }
             }
             for (Field f : mc.getClass().getDeclaredFields()) {
                 if (f.getType().getSimpleName().toLowerCase().contains("font")) {
