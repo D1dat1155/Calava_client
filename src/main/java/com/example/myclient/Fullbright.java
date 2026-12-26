@@ -8,8 +8,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 // Fullbright: поднимает яркость через настройки клиента.
-// Имена полей/методов настроек дергаются отражением — без зависимостей
-// от конкретных маппингов. Если не нашлось — просто не меняет яркость.
+// isActive() нужен LightTextureMixin.
 public class Fullbright extends Module {
 
     private static Double savedGamma = null;
@@ -20,6 +19,11 @@ public class Fullbright extends Module {
 
     public static Fullbright get() {
         return MyClient.mm == null ? null : MyClient.mm.get(Fullbright.class);
+    }
+
+    public static boolean isActive() {
+        Fullbright f = get();
+        return f != null && f.isEnabled();
     }
 
     @Override
