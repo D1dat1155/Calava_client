@@ -7,13 +7,17 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// Прячем ванильный прицел — наш рисуется поверх вместо него.
-// Обработчик без аргументов целевого метода: так он не зависит от того,
-// как в 26.3 называются типы параметров, и всегда компилируется
+// Прячем ванильный прицел. Имя метода могли переименовать в 26.x,
+// поэтому перебираем варианты: два точных имени и шаблон по регулярке —
+// так миксин найдёт метод прицела, как бы тот ни назывался
 @Mixin(Gui.class)
 public abstract class GuiMixin {
 
-    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = {
+            "renderCrosshair",
+            "renderCrossHair",
+            "regex:render\\w*[Cc]rosshair\\w*"
+    }, at = @At("HEAD"), cancellable = true, require = 0)
     private void calava$hideVanillaCrosshair(CallbackInfo ci) {
         if (Crosshair.isActive()) {
             ci.cancel();
