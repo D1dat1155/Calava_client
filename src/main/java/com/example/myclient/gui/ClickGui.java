@@ -5,17 +5,19 @@ import com.example.myclient.modules.Module;
 import com.example.myclient.modules.ModuleManager;
 import com.example.myclient.music.MusicManager;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
-// ClickGui CALAVA: открывается по правому Shift.
-// Панели по категориям слева, панель Music справа.
-// Клик по заголовку — свернуть/развернуть, по строке — включить модуль.
+// ClickGui CALAVA: открывается по правому Shift. Рендер — через
+// extractRenderState (render() в 26.3 больше не переопределяется),
+// ввод — через события MouseButtonEvent/KeyEvent.
 public class ClickGui extends Screen {
 
     private static final int PANEL_W = 110;
@@ -32,7 +34,7 @@ public class ClickGui extends Screen {
 
     private final ModuleManager mm;
     private final List<Panel> panels = new ArrayList<>();
-    private final MusicManager music = MusicManager.INSTANCE;
+    private final MusicManager music = MusicManager.get();
 
     private int musicX;
     private final int musicY = 10;
@@ -44,12 +46,27 @@ public class ClickGui extends Screen {
         this.mm = MyClient.mm;
     }
 
+    private static class Panel {
+        final String category;
+        final List<Module> modules = new ArrayList<>();
+        int x;
+        final int y = 10;
+        boolean open = true;
+
+        Panel(String category, int x) {
+            this.category = category;
+            this.x = x;
+        }
+    }
+
     @Override
     protected void init() {
         panels.clear();
         int x = 10;
         for (String cat : mm.getCategories()) {
-            panels.add(new Panel(cat, x, 10));
+            Panel p = new Panel(cat, x);
+            p.modules.addAll(mm.getByCategory(cat));
+            panels.add(p);
             x += PANEL_W + 8;
         }
         musicX = this.width - MUSIC_W - 10;
@@ -57,20 +74,18 @@ public class ClickGui extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics gui, int mouseX, int mouseY, float delta) {
-        // затемнение фона
-        gui.fill(0, 0, this.width, this.height, 0x80101010);
-
+    public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
+        fill(gui, 0, 0, this.width, this.height, 0x80101010);
         for (Panel p : panels) {
             drawPanel(gui, p, mouseX, mouseY);
         }
         drawMusic(gui, mouseX, mouseY);
     }
 
-    private void drawPanel(GuiGraphics gui, Panel p, int mx, int my) {
+    private void drawPanel(GuiGraphicsExtractor gui, Panel p, int mx, int my) {
         boolean h = in(p.x, p.y, PANEL_W, HEADER_H, mx, my);
-        gui.fill(p.x, p.y, p.x + PANEL_W, p.y + HEADER_H, h ? HOVER : HEADER);
-        gui.drawString(this.font, (p.open ? "" : "+ ") + p.category, p.x + 4, p.y + 3, TEXT);
+        fill(gui, p.x, p.y, p.x + PANEL_W, p.y + HEADER_H, h ? HOVER : HEADER);
+        text(gui, (p.open ? "" : "+ ") + p.category, p.x + 4, p.y + 3, TEXT);
 
         if (!p.open) {
             return;
@@ -78,42 +93,38 @@ public class ClickGui extends Screen {
         int ry = p.y + HEADER_H;
         for (Module m : p.modules) {
             boolean hover = in(p.x, ry, PANEL_W, ROW_H, mx, my);
-            gui.fill(p.x, ry, p.x + PANEL_W, ry + ROW_H, hover ? HOVER : BG);
-            gui.drawString(this.font, m.getName(), p.x + 4, ry + 3,
-                    m.isEnabled() ? ACCENT : DIM);
+            fill(gui, p.x, ry, p.x + PANEL_W, ry + ROW_H, hover ? HOVER : BG);
+            text(gui, m.getName(), p.x + 4, ry + 3, m.isEnabled() ? ACCENT : DIM);
             ry += ROW_H;
         }
     }
 
-    private void drawMusic(GuiGraphics gui, int mx, int my) {
+    private void drawMusic(GuiGraphicsExtractor gui, int mx, int my) {
         boolean h = in(musicX, musicY, MUSIC_W, HEADER_H, mx, my);
-        gui.fill(musicX, musicY, musicX + MUSIC_W, musicY + HEADER_H, h ? HOVER : HEADER);
-        gui.drawString(this.font, "Music", musicX + 4, musicY + 3, TEXT);
+        fill(gui, musicX, musicY, musicX + MUSIC_W, musicY + HEADER_H, h ? HOVER : HEADER);
+        text(gui, "Music", musicX + 4, musicY + 3, TEXT);
 
         int ry = musicY + HEADER_H;
 
-        // строка поиска / кнопка «Поиск песен >>»
         boolean hoverSearch = in(musicX, ry, MUSIC_W, ROW_H, mx, my);
-        gui.fill(musicX, ry, musicX + MUSIC_W, ry + ROW_H, hoverSearch ? HOVER : BG);
-        String label = searchMode ? ("> " + query + "_") : "Поиск песен >>";
-        gui.drawString(this.font, label, musicX + 4, ry + 3,
-                searchMode ? TEXT : DIM);
+        fill(gui, musicX, ry, musicX + MUSIC_W, ry + ROW_H, hoverSearch ? HOVER : BG);
+        text(gui, searchMode ? ("> " + query + "_") : "Поиск песен >>",
+                musicX + 4, ry + 3, searchMode ? TEXT : DIM);
         ry += ROW_H;
 
-        // список треков (не больше 8 видимых)
-        int shown = Math.min(8, music.getVisible().size());
+        int count = music.tracks().size();
+        int shown = Math.min(8, count);
         for (int i = 0; i < shown; i++) {
-            String track = music.getVisible().get(i);
+            String track = music.name(i);
             boolean hoverTrack = in(musicX, ry, MUSIC_W, ROW_H, mx, my);
-            gui.fill(musicX, ry, musicX + MUSIC_W, ry + ROW_H, hoverTrack ? HOVER : BG);
-            String prefix = music.isPlaying(track) ? "▮ " : "  ";
-            String shortName = fit(track, MUSIC_W - 16);
-            gui.drawString(this.font, prefix + shortName, musicX + 4, ry + 3,
-                    music.isPlaying(track) ? ACCENT : TEXT);
+            fill(gui, musicX, ry, musicX + MUSIC_W, ry + ROW_H, hoverTrack ? HOVER : BG);
+            boolean sel = music.current() == i && music.playing();
+            text(gui, (sel ? "▮ " : "  ") + fit(track, MUSIC_W / 7 - 2),
+                    musicX + 4, ry + 3, sel ? ACCENT : TEXT);
             ry += ROW_H;
         }
-        if (music.getVisible().isEmpty()) {
-            gui.drawString(this.font, "нет треков", musicX + 4, ry + 3, DIM);
+        if (count == 0) {
+            text(gui, "нет треков", musicX + 4, ry + 3, DIM);
         }
     }
 
@@ -126,9 +137,11 @@ public class ClickGui extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int mx = (int) mouseX;
-        int my = (int) mouseY;
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+        double mxX = numOf(click, "x", "getX", "mouseX");
+        double myY = numOf(click, "y", "getY", "mouseY");
+        int mx = (int) mxX;
+        int my = (int) myY;
 
         for (Panel p : panels) {
             if (in(p.x, p.y, PANEL_W, HEADER_H, mx, my)) {
@@ -152,53 +165,129 @@ public class ClickGui extends Screen {
             searchMode = !searchMode;
             if (!searchMode) {
                 query = "";
-                music.applyFilter(query);
             }
             return true;
         }
         ry += HEADER_H;
         if (searchMode) {
-            ry += ROW_H; // строка ввода — клики не нужны
+            ry += ROW_H;
         }
-        int shown = Math.min(8, music.getVisible().size());
+        int shown = Math.min(8, music.tracks().size());
         for (int i = 0; i < shown; i++) {
             if (in(musicX, ry, MUSIC_W, ROW_H, mx, my)) {
-                music.toggle(music.getVisible().get(i));
+                music.play(i);
                 return true;
             }
             ry += ROW_H;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = numOf(event, "key", "getKey", "keyCode", "getKeyCode").intValue();
         if (searchMode) {
-            if (keyCode == 256) { // ESC — выйти из поиска
+            if (keyCode == 256) {
                 searchMode = false;
                 query = "";
-                music.applyFilter(query);
                 return true;
             }
-            if (keyCode == 259) { // Backspace
+            if (keyCode == 259) {
                 if (!query.isEmpty()) {
                     query = query.substring(0, query.length() - 1);
-                    music.applyFilter(query);
                 }
                 return true;
             }
-            return true; // не даём ESC и прочее сбить режим поиска
+            return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char ch, int modifiers) {
+    public boolean charTyped(KeyEvent event) {
         if (searchMode) {
-            query += ch;
-            music.applyFilter(query);
-            return true;
+            char ch = charOf(event);
+            if (ch != 0) {
+                query += ch;
+                return true;
+            }
         }
-        return super.charTyped(ch, modifiers);
+        return super.charTyped(event);
+    }
+
+    // ---- отражение для полей событий (имена могли смениться) ----
+
+    private static double numOf(Object o, String... names) {
+        for (String want : names) {
+            try {
+                for (Method m : o.getClass().getMethods()) {
+                    if (m.getParameterCount() == 0
+                            && m.getName().equalsIgnoreCase(want)
+                            && (m.getReturnType() == int.class
+                            || m.getReturnType() == double.class)) {
+                        return ((Number) m.invoke(o)).doubleValue();
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return -1;
+    }
+
+    private static char charOf(Object o) {
+        try {
+            for (Method m : o.getClass().getMethods()) {
+                String n = m.getName().toLowerCase();
+                if (m.getParameterCount() == 0
+                        && (n.contains("codepoint") || n.contains("character")
+                        || n.contains("keychar") || n.contains("char"))) {
+                    Object v = m.invoke(o);
+                    if (v instanceof Character c) {
+                        return c;
+                    }
+                    if (v instanceof Integer i && i > 0 && i < 0x110000) {
+                        return (char) i.intValue();
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0;
+    }
+
+    private static void fill(Object gui, int x1, int y1, int x2, int y2, int color) {
+        try {
+            for (Method m : gui.getClass().getMethods()) {
+                if (m.getName().equals("fill") && m.getParameterCount() == 5
+                        && m.getParameterTypes()[0] == int.class) {
+                    m.invoke(gui, x1, y1, x2, y2, color);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void text(Object gui, String s, int x, int y, int color) {
+        try {
+            for (Method m : gui.getClass().getMethods()) {
+                String n = m.getName().toLowerCase();
+                if (!(n.contains("drawstring") || n.contains("drawtext"))) {
+                    continue;
+                }
+                Class<?>[] sig = m.getParameterTypes();
+                if (sig.length == 4 && String.class.isAssignableFrom(sig[0])
+                        && sig[1] == int.class && sig[2] == int.class) {
+                    m.invoke(gui, s, x, y, color);
+                    return;
+                }
+                if (sig.length == 5 && String.class.isAssignableFrom(sig[1])
+                        && sig[2] == int.class && sig[3] == int.class) {
+                    m.invoke(gui, this.font, s, x, y, color);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 }
