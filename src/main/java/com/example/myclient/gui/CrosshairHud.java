@@ -1,7 +1,7 @@
 package com.example.myclient.gui;
 
 import com.example.myclient.modules.impl.Crosshair;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 // CS-прицел: зелёные линии с зазором и чёрной обводкой
 public final class CrosshairHud {
@@ -9,7 +9,7 @@ public final class CrosshairHud {
     private CrosshairHud() {
     }
 
-    public static void render(GuiGraphics g) {
+    public static void render(GuiGraphicsExtractor g) {
         if (!Crosshair.isActive()) {
             return;
         }
@@ -24,7 +24,7 @@ public final class CrosshairHud {
         drawCross(g, cx, cy, gap, len, thick, 0xFF3CFF3C, false);
     }
 
-    private static void drawCross(GuiGraphics g, int cx, int cy,
+    private static void drawCross(GuiGraphicsExtractor g, int cx, int cy,
                                   int gap, int len, int thick, int color, boolean outline) {
         int grow = outline ? 1 : 0;
         int halfT = thick / 2;
