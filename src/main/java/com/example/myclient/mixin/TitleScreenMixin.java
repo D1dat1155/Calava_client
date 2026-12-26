@@ -1,182 +1,172 @@
 package com.example.myclient.mixin;
 
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.example.myclient.music.MusicScreen;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
-import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.network.chat.Component;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// Свой титульный экран: чёрный фон с мягкой подсветкой, поверх — стеклянные кнопки.
-// Ванильные кнопки убираем и ставим свои невидимые: они кликабельны,
-// а рисуем мы их рамки вручную, как в меню чита.
-// Открытие экранов ищем по типу параметра, а не по имени метода:
-// в этой версии игры имена отличаются, но сам механизм один.
+// Полное меню CALAVA: заменяет ванильный TitleScreen целиком.
+// Чёрное стекло, свой заголовок, кнопки: Одиночная игра, Сетевая игра,
+// Музыка, Выход. Рисование текста — через отражение, чтобы не зависеть
+// от имени метода в этой версии игры.
 @Mixin(TitleScreen.class)
-public abstract class TitleScreenMixin extends Screen {
+public abstract class TitleScreenMixin {
 
-    private static final int BTN_W = 200;
-    private static final int BTN_H = 24;
-    private static final int RADIUS = 3;
-
-    private static final int PANEL = 0x99000000;
-    private static final int PANEL_HOVER = 0xB0202020;
+    private static final int PANEL = 0xD2101014;
+    private static final int ROW = 0x142A2A35;
     private static final int BORDER = 0x50FFFFFF;
     private static final int TEXT = 0xFFF2F4FA;
+    private static final int MUTED = 0xFFB8BEC9;
+    private static final int ACCENT = 0xFFE91E63;
+    private static final int HOVER = 0x28E91E63;
 
-    private int btnX, btnY0;
+    private final List<int[]> buttons = new ArrayList<>();
+    private boolean drawn = false;
 
-    protected TitleScreenMixin(Component title) {
-        super(title);
-    }
+    // ---------- отрисовка ----------
 
-    @Inject(method = "init", at = @At("TAIL"))
-    private void calava$customButtons(CallbackInfo ci) {
-        this.clearWidgets(); // убираем ванильные кнопки титульника
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true, require = 0)
+    private void calava$menu(GuiGraphicsExtractor g, int mx, int my, float delta,
+                             CallbackInfo ci) {
+        ci.cancel();
+        Screen self = (Screen) (Object) this;
+        drawn = true;
+        buttons.clear();
 
-        btnX = (this.width - BTN_W) / 2;
-        btnY0 = this.height / 2 - 40;
-        int step = BTN_H + 6;
+        // фон: тёмная заливка + мягкая виньетка
+        g.fill(0, 0, self.width, self.height, 0xFF0B0B0F);
+        g.fillGradient(0, 0, self.width, self.height / 2, 0x66000000, 0x00000000);
+        g.fillGradient(0, self.height / 2, self.width, self.height, 0x00000000, 0x66000000);
 
-        addRenderableWidget(Button.builder(Component.empty(), b ->
-                        open(new SelectWorldScreen(this)))
-                .bounds(btnX, btnY0, BTN_W, BTN_H).build());
-        addRenderableWidget(Button.builder(Component.empty(), b ->
-                        open(new JoinMultiplayerScreen(this)))
-                .bounds(btnX, btnY0 + step, BTN_W, BTN_H).build());
-        addRenderableWidget(Button.builder(Component.empty(), b ->
-                        openOptions())
-                .bounds(btnX, btnY0 + step * 2, BTN_W, BTN_H).build());
-        addRenderableWidget(Button.builder(Component.empty(), b ->
-                        quit())
-                .bounds(btnX, btnY0 + step * 3, BTN_W, BTN_H).build());
+        // шапка-бренд
+        String brand = "CALAVA";
+        String sub = "client";
+        int bx = self.width / 2 - textW(brand) / 2;
+        text(g, brand, bx, 40, ACCENT);
+        text(g, sub, self.width / 2 - textW(sub) / 2, 58, MUTED);
 
-        // делаем их прозрачными, как в меню чита
-        for (var w : this.children()) {
-            if (w instanceof Button b) {
-                b.setAlpha(0f);
-            }
-        }
-    }
+        // панель с кнопками
+        int bw = 220, bh = 26, gap = 8;
+        String[] labels = {"Одиночная игра", "Сетевая игра", "Музыка", "Выход"};
+        int totalH = labels.length * bh + (labels.length - 1) * gap;
+        int x = self.width / 2 - bw / 2;
+        int y = self.height / 2 - totalH / 2 + 10;
 
-    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void calava$customTitle(GuiGraphicsExtractor g,
-                                    int mouseX, int mouseY, float a, CallbackInfo ci) {
-        ci.cancel(); // отменяем ванильную отрисовку титульника целиком
+        rrect(g, x - 12, y - 14, bw + 24, totalH + 28, BORDER);
+        rrect(g, x - 11, y - 13, bw + 22, totalH + 26, PANEL);
 
-        // Чёрный фон + мягкая светлая подсветка сверху по центру
-        g.fill(0, 0, this.width, this.height, 0xFF050505);
-        for (int i = 0; i < 10; i++) {
-            int glowH = 90 - i * 9;
-            if (glowH <= 0) break;
-            g.fill(this.width / 2 - 110 - i * 14, 0,
-                    this.width / 2 + 110 + i * 14, glowH,
-                    0x06000000 | (0x18 - i) << 4 & 0xFF);
-        }
-
-        // Заголовок
-        Component title = Component.literal("Calava Client");
-        g.text(this.font, title,
-                (this.width - this.font.width(title)) / 2, 30, 0xFFF2F4FA);
-
-        // Рамки кнопок — на местах невидимых ванильных
-        String[] labels = {"Одиночная игра", "Сетевая игра", "Настройки", "Выйти из игры"};
-        int step = BTN_H + 6;
         for (int i = 0; i < labels.length; i++) {
-            int x = btnX, y = btnY0 + step * i;
-            boolean hover = mouseX >= x && mouseX <= x + BTN_W
-                    && mouseY >= y && mouseY <= y + BTN_H;
-            rrect(g, x, y, BTN_W, BTN_H, BORDER);
-            rrect(g, x + 1, y + 1, BTN_W - 2, BTN_H - 2,
-                    hover ? PANEL_HOVER : PANEL);
-            Component c = Component.literal(labels[i]);
-            g.text(this.font, c,
-                    x + (BTN_W - this.font.width(c)) / 2, y + 8,
-                    hover ? 0xFFFFFFFF : TEXT);
+            boolean hover = mx >= x && mx <= x + bw && my >= y && my <= y + bh;
+            rrect(g, x, y, bw, bh, BORDER);
+            rrect(g, x + 1, y + 1, bw - 2, bh - 2, hover ? HOVER : ROW);
+            String s = labels[i];
+            int col = i == 2 ? ACCENT : (hover ? 0xFFFFFFFF : TEXT);
+            text(g, s, x + (bw - textW(s)) / 2, y + 9, col);
+            buttons.add(new int[]{x, y, bw, bh, i});
+            y += bh + gap;
         }
 
-        // Версия внизу слева, как в ванилле
-        g.text(this.font, Component.literal("Minecraft 26.3"),
-                4, this.height - 14, 0xFFFFFFFF);
+        // низ: версия и подсказка
+        String footer = "CALAVA client | модульное меню";
+        text(g, footer, self.width / 2 - textW(footer) / 2, self.height - 24, MUTED);
+
+        super.render(g, mx, my, delta);
     }
 
-    // Ищем ЛЮБОЙ публичный метод игры, который принимает наш экран:
-    // сначала среди методов с «creen» в имени, потом среди всех.
-    private static void open(Object screen) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || screen == null) return;
+    // ---------- клики ----------
+
+    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true, require = 0)
+    private void calava$click(double mx, double my, int button,
+                              CallbackInfoReturnable<Boolean> cir) {
+        if (!drawn || button != 0) {
+            return;
+        }
+        for (int[] b : buttons) {
+            if (mx >= b[0] && mx <= b[0] + b[2] && my >= b[1] && my <= b[1] + b[3]) {
+                if (b[4] == 0) {
+                    openScreen("net.minecraft.client.gui.screens.SelectWorldScreen");
+                } else if (b[4] == 1) {
+                    openScreen("net.minecraft.client.gui.screens.JoinMultiplayerScreen");
+                } else if (b[4] == 2) {
+                    Minecraft.getInstance().setScreen(
+                            new MusicScreen((Screen) (Object) this));
+                } else {
+                    Minecraft.getInstance().stop();
+                }
+                cir.setReturnValue(true);
+                return;
+            }
+        }
+        // клики мимо кнопок не глушим — пусть ванильная логика живёт
+    }
+
+    // ---------- утилиты ----------
+
+    private static void openScreen(String className) {
         try {
-            for (Method m : mc.getClass().getMethods()) {
-                if (m.getParameterCount() == 1
-                        && m.getParameterTypes()[0].isInstance(screen)
-                        && m.getReturnType() == void.class) {
-                    m.invoke(mc, screen);
+            Class<?> cls = Class.forName(className);
+            Object parent = Minecraft.getInstance().screen;
+            for (Constructor<?> c : cls.getDeclaredConstructors()) {
+                if (c.getParameterCount() == 1
+                        && c.getParameterTypes()[0].isInstance(parent)) {
+                    c.setAccessible(true);
+                    Minecraft.getInstance().setScreen((Screen) c.newInstance(parent));
                     return;
                 }
             }
-        } catch (Throwable ignored) {
+            System.out.println("CALAVA: не нашёл конструктор экрана " + className);
+        } catch (Throwable t) {
+            System.out.println("CALAVA: не удалось открыть " + className + ": " + t);
         }
     }
 
-    // Экран настроек: пробуем несколько известных имён класса
-    private static void openOptions() {
-        String[] names = {
-                "net.minecraft.client.gui.screens.OptionsScreen",
-                "net.minecraft.client.gui.screens.options.OptionsScreen",
-                "net.minecraft.client.gui.screens.Options",
-                "net.minecraft.client.gui.screens.settings.OptionsScreen"
-        };
-        for (String cn : names) {
-            try {
-                Class<?> cls = Class.forName(cn);
-                Constructor<?>[] ctors = cls.getConstructors();
-                // сначала конструктор (Screen, ...), потом (Screen)
-                for (Constructor<?> c : ctors) {
-                    Class<?>[] p = c.getParameterTypes();
-                    if (p.length >= 1 && p[0] == Screen.class) {
-                        Object[] args = new Object[p.length];
-                        for (int i = 1; i < p.length; i++) {
-                            args[i] = p[i].isPrimitive() ? 0 : null;
-                        }
-                        open(c.newInstance(args));
-                        return;
-                    }
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
-    // Выход: ищем метод завершения по известным именам, крайний случай — принудительное закрытие
-    private static void quit() {
-        try {
-            for (Method m : Minecraft.class.getMethods()) {
-                String n = m.getName();
-                if (m.getParameterCount() == 0
-                        && m.getReturnType() == void.class
-                        && (n.equals("stop") || n.equals("close")
-                        || n.equals("quit") || n.equals("shutdown"))) {
-                    m.invoke(Minecraft.getInstance());
-                    return;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        System.exit(0);
-    }
-
-    private static void rrect(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
-        g.fill(x + RADIUS, y, x + w - RADIUS, y + h, color);
+    private static void rrect(GuiGraphicsExtractor g, int x, int y, int w, int h,
+                              int color) {
+        g.fill(x + 2, y, x + w - 2, y + h, color);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, color);
-        g.fill(x, y + RADIUS, x + w, y + h - RADIUS, color);
+        g.fill(x, y + 2, x + w, y + h - 2, color);
+    }
+
+    private static int textW(String s) {
+        try {
+            return ((net.minecraft.client.gui.Font) font()).width(s);
+        } catch (Throwable t) {
+            return s.length() * 6;
+        }
+    }
+
+    private static void text(GuiGraphicsExtractor g, String s, int x, int y, int color) {
+        Object font = font();
+        try {
+            for (java.lang.reflect.Method m : g.getClass().getMethods()) {
+                if (m.getParameterCount() != 5) continue;
+                String n = m.getName().toLowerCase();
+                if (!(n.contains("drawstring") || n.contains("text"))) continue;
+                if (!m.getParameterTypes()[0].isInstance(font)) continue;
+                try {
+                    if (m.getParameterTypes()[1] == String.class) {
+                        m.invoke(g, font, s, x, y, color);
+                    } else {
+                        m.invoke(g, font, Component.literal(s), x, y, color);
+                    }
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 }
