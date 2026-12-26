@@ -24,8 +24,8 @@ public class MusicScreen {
     // вызывать при каждом кадре, пока открыт оверлей
     public void draw(Object g, int w, int h, int mx, int my) {
         fill(g, 0, 0, w, h, 0xE00D0D11);
-        MusicScreen.fill(g, w / 2 - 124, 10, 248, 26, BORDER);
-        MusicScreen.fill(g, w / 2 - 123, 11, 246, 24, PANEL);
+        fill(g, w / 2 - 124, 10, 248, 26, BORDER);
+        fill(g, w / 2 - 123, 11, 246, 24, PANEL);
         centerText(g, "CALAVA Музыка", w / 2, 17, TEXT);
 
         MusicManager.get().refresh();
@@ -78,7 +78,7 @@ public class MusicScreen {
         centerText(g, now, w / 2, h - 34, MUTED);
     }
 
-    // вызывать при клике, вернуть true если клик обработан оверлеем
+    // вызвать при клике; true — клик обработан оверлеем
     public boolean click(double mx, double my) {
         for (int[] r : rows) {
             if (mx >= r[0] && mx <= r[0] + r[2] && my >= r[1] && my <= r[1] + r[3]) {
@@ -92,7 +92,7 @@ public class MusicScreen {
                 else if (c[4] == 1) MusicManager.get().stop();
                 else if (c[4] == 2) MusicManager.get().next();
                 else if (c[4] == 3) MusicManager.get().toggleLoop();
-                return true; // «Назад» закрывает TitleScreenMixin
+                return true;
             }
         }
         return false;
