@@ -3,7 +3,7 @@ package com.example.myclient.gui;
 import com.example.myclient.modules.impl.Crosshair;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-// CS-прицел: зелёные линии с зазором и чёрной обводкой
+// CS-прицел: белый, размером с ванильный (15 пикселей в размахе)
 public final class CrosshairHud {
 
     private CrosshairHud() {
@@ -16,12 +16,12 @@ public final class CrosshairHud {
         int cx = g.guiWidth() / 2;
         int cy = g.guiHeight() / 2;
 
-        int gap = 6;    // пустота в центре
-        int len = 10;   // длина линии
+        int gap = 3;    // пустота в центре
+        int len = 8;    // длина линии — размах как у ванильного прицела
         int thick = 2;  // толщина линии
 
         drawCross(g, cx, cy, gap, len, thick, 0xFF000000, true);
-        drawCross(g, cx, cy, gap, len, thick, 0xFF3CFF3C, false);
+        drawCross(g, cx, cy, gap, len, thick, 0xFFFFFFFF, false);
     }
 
     private static void drawCross(GuiGraphicsExtractor g, int cx, int cy,
