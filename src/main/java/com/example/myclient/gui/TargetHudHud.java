@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -26,60 +27,55 @@ public final class TargetHudHud {
 
     // Пиксельные мордочки 8x8: каждая строка — 8 символов, буква = цвет
     private static final Map<String, String[]> FACES = new HashMap<>();
-
     private static final Map<Character, Integer> PAL = new HashMap<>();
 
     static {
         PAL.put('W', 0xFFECECEC); // белая шерсть
         PAL.put('F', 0xFFEAD9B0); // светлое лицо
         PAL.put('P', 0xFFEFA0A8); // розовая свинья
-        PAL.put('G', 0xFF4CA24C); // зелёный крипер/зомби
-        PAL.put('Z', 0xFF4E7A3A); // тёмно-зелёный зомби
+        PAL.put('Z', 0xFF4E7A3A); // зомби
         PAL.put('S', 0xFFC9C9C9); // кость скелета
         PAL.put('K', 0xFFB58C6B); // кожа жителя/игрока
         PAL.put('H', 0xFF4A2F1E); // волосы
         PAL.put('E', 0xFF14141C); // глаза
         PAL.put('N', 0xFFE58BA5); // розовый нос
         PAL.put('D', 0xFF1E2410); // тёмные детали лица
-        PAL.put('B', 0xFFE8912B); // клюв/нос курицы
+        PAL.put('B', 0xFFE8912B); // клюв
+        PAL.put('G', 0xFF4CA24C); // зелёный
         PAL.put('X', 0xFF5C6470); // заглушка
 
-        // Овца
         FACES.put("minecraft:sheep", new String[]{
                 "WWWWWWWW", "WWWWWWWW", "WWFFFFWW", "WFEFFEFW",
                 "WFFFFFFW", "WWFNNFWW", "WWFNNFWW", "WWWWWWWW"});
-        // Корова
         FACES.put("minecraft:cow", new String[]{
                 "WWWWWWWW", "WBWWWWBW", "WWWWWWWW", "WWFFFFWW",
                 "WFEFFEFW", "WFFFFFFW", "WWFNNFWW", "WWWWWWWW"});
-        // Свинья
         FACES.put("minecraft:pig", new String[]{
                 "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPEPPEPP",
                 "PPPPPPPP", "PPNNNNPP", "PPNNNNPP", "PPPPPPPP"});
-        // Зомби
         FACES.put("minecraft:zombie", new String[]{
                 "ZZZZZZZZ", "ZZZZZZZZ", "ZZFFFFZZ", "ZFEFFEFE",
                 "ZZFFFFZZ", "ZZFDDFZZ", "ZZFFFFZZ", "ZZZZZZZZ"});
-        // Скелет
         FACES.put("minecraft:skeleton", new String[]{
                 "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSESSSES",
                 "SSSSSSSS", "SSSDDSSS", "SSSSSSSS", "SSSSSSSS"});
-        // Курица
         FACES.put("minecraft:chicken", new String[]{
                 "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WEWWWWWE",
                 "WWWWWWWW", "WWBBBBWW", "WWWWWWWW", "WWWWWWWW"});
-        // Крипер — фирменное лицо
         FACES.put("minecraft:creeper", new String[]{
                 "GGGGGGGG", "GGGGGGGG", "GDGGGGDG", "GDGGGGDG",
                 "GGGDDGGG", "GGDDDDGG", "GGDDDDGG", "GGDGGDGG"});
-        // Житель
         FACES.put("minecraft:villager", new String[]{
                 "KKKKKKKK", "KKKKKKKK", "KEKKKKEK", "KKNNNNKK",
                 "KKNNNNKK", "KKKKKKKK", "KKKKKKKK", "KKKKKKKK"});
-        // Игрок — стилизованный человечек
+        // Для игроков — стилизованный человечек
         FACES.put("player", new String[]{
                 "HHHHHHHH", "HHHHHHHH", "KKKKKKKK", "KEKKKKEK",
                 "KKKKKKKK", "KKKDDKKK", "KKKKKKKK", "KKKKKKKK"});
+        // Заглушка для незнакомых мобов
+        FACES.put("unknown", new String[]{
+                "XXXXXXXX", "XXXXXXXX", "XEXXXXEX", "XXXXXXXX",
+                "XXXXXXXX", "XXXXXXXX", "XXXXXXXX", "XXXXXXXX"});
     }
 
     public static void render(GuiGraphicsExtractor g) {
@@ -153,10 +149,26 @@ public final class TargetHudHud {
     private static void drawFace(GuiGraphicsExtractor g, LivingEntity e,
                                  int fx, int fy, int slot) {
         String[] art;
-        if (e.getTypeIdLevelSafe()) {
-            art = null; // недостижимо, оставлено для читаемости
+        if (e instanceof Player) {
+            art = FACES.get("player");
         } else {
-            art = null;
+            String id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+            art = FACES.get(id);
+            if (art == null) {
+                art = FACES.get("unknown");
+            }
+        }
+        if (art == null) {
+            return;
+        }
+        int cell = slot / 8;
+        for (int row = 0; row < 8; row++) {
+            String line = art[row];
+            for (int col = 0; col < 8; col++) {
+                int color = PAL.getOrDefault(line.charAt(col), 0xFF5C6470);
+                g.fill(fx + col * cell, fy + row * cell,
+                        fx + (col + 1) * cell, fy + (row + 1) * cell, color);
+            }
         }
     }
 }
