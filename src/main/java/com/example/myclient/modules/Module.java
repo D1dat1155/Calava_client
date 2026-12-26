@@ -1,8 +1,8 @@
 package com.example.myclient.modules;
 
 // Базовый модуль CALAVA. Порядок аргументов: (категория, имя) —
-// как в реальных модулях (Sprint, Crosshair). Хук tick() вызывается
-// каждый игровой тик из MyClient, пока модуль включён.
+// как в реальных модулях (Sprint, Crosshair). Хук tick() публичный:
+// его вызывают наследники и обходчик в MyClient каждый игровой тик.
 public abstract class Module {
 
     private final String category;
@@ -47,8 +47,8 @@ public abstract class Module {
         }
     }
 
-    // Основной хук — его переопределяет Sprint и остальные модули
-    protected void tick() {
+    // Основной хук — публичный, потому что MyClient вызывает его снаружи
+    public void tick() {
     }
 
     // Дополнительные хуки, если где-то в коде используются
