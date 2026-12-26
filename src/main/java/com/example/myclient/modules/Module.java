@@ -7,8 +7,14 @@ public abstract class Module {
     private boolean enabled;
 
     public Module(String category, String name) {
+        this(category, name, false);
+    }
+
+    // Конструктор с начальным состоянием — модуль может быть включён сразу
+    public Module(String category, String name, boolean enabled) {
         this.category = category;
         this.name = name;
+        this.enabled = enabled;
     }
 
     public String getName() {
@@ -32,7 +38,6 @@ public abstract class Module {
         }
     }
 
-    // Вызывается каждый тик, только пока модуль включён
     public void onTick() {
         if (enabled) {
             tick();
