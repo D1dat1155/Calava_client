@@ -1,98 +1,116 @@
 package com.example.myclient;
 
-import com.example.myclient.config.ConfigManager;
 import com.example.myclient.gui.ClickGui;
-import com.example.myclient.gui.CrosshairHud;
-import com.example.myclient.gui.TargetHudHud;
 import com.example.myclient.modules.ModuleManager;
-import com.example.myclient.modules.impl.TargetHud;
-import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.brigadier.Command;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.phys.EntityHitResult;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-@net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+
+import org.lwjgl.glfw.GLFW;
+
+// Вход мода: держит ModuleManager, открывает ClickGui по RSHIFT.
+// Дескриптор окна и текущий экран достаются через отражение,
+// чтобы не зависеть от имён методов в маппингах.
 public class MyClient implements ClientModInitializer {
 
-    public static final Logger LOGGER = LoggerFactory.getLogger("CalavaClient");
+    public static final ModuleManager moduleManager = new ModuleManager();
 
-    public static KeyMapping openMenu;
-    public static ModuleManager moduleManager;
-
-    private static final int KEY_R = 82;
-    private static boolean pendingOpen = false;
+    private static long cooldownUntil = 0L;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("CALAVA: мод загружается...");
+        System.out.println("CALAVA: мод загружен");
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> tick(mc));
+    }
 
-        moduleManager = new ModuleManager();
-
-        // Восстанавливаем включённые модули из прошлого запуска
-        ConfigManager.load();
-
-        KeyMapping.Category category = KeyMapping.Category.register(
-                Identifier.fromNamespaceAndPath("myclient", "main"));
-
-        openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.myclient.openmenu",
-                InputConstants.Type.KEYBOARD,
-                KEY_R,
-                category
-        ));
-
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommands.literal("calava").executes(ctx -> {
-                    pendingOpen = true;
-                    return Command.SINGLE_SUCCESS;
-                }))
-        );
-
-        HudElementRegistry.addLast(
-                Identifier.fromNamespaceAndPath("myclient", "crosshair"),
-                (graphics, tickCounter) -> CrosshairHud.render(graphics)
-        );
-
-        HudElementRegistry.addLast(
-                Identifier.fromNamespaceAndPath("myclient", "targethud"),
-                (graphics, tickCounter) -> TargetHudHud.render(graphics)
-        );
-
-        // Финальное сохранение конфига при выходе из игры
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ConfigManager.save());
-
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            moduleManager.onTick();
-
-            // Запоминаем цель: то, на что наведён прицел в центре экрана
-            TargetHud th = moduleManager.get(TargetHud.class);
-            if (th != null && th.isEnabled()
-                    && client.hitResult instanceof EntityHitResult ehr
-                    && ehr.getEntity() instanceof net.minecraft.world.entity.LivingEntity le
-                    && le != client.player) {
-                th.setTarget(le);
+    private static void tick(Minecraft mc) {
+        try {
+            long win = windowHandle(mc);
+            if (win == 0) {
+                return;
             }
+            boolean pressed = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+            boolean screenOpen = currentScreen(mc) != null;
+            long now = System.currentTimeMillis();
 
-            if (pendingOpen) {
-                pendingOpen = false;
-                client.setScreenAndShow(new ClickGui());
+            if (pressed && !screenOpen && now >= cooldownUntil) {
+                mc.setScreen(new ClickGui());
+                cooldownUntil = now + 300;
             }
+        } catch (Throwable t) {
+            System.out.println("CALAVA: ошибка хоткея: " + t);
+        }
+    }
 
-            while (openMenu.consumeClick()) {
-                client.setScreenAndShow(new ClickGui());
+    // ---------- отражение ----------
+
+    private static long windowHandle(Minecraft mc) {
+        try {
+            // сначала метод getWindow()
+            for (java.lang.reflect.Method m : mc.getClass().getMethods()) {
+                if (m.getParameterCount() == 0
+                        && m.getName().toLowerCase().contains("window")) {
+                    Object w = m.invoke(mc);
+                    long h = handleOf(w);
+                    if (h != 0) {
+                        return h;
+                    }
+                }
             }
-        });
+            // затем поля Window
+            for (java.lang.reflect.Field f : mc.getClass().getDeclaredFields()) {
+                if (f.getType().getSimpleName().toLowerCase().contains("window")) {
+                    f.setAccessible(true);
+                    long h = handleOf(f.get(mc));
+                    if (h != 0) {
+                        return h;
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
+        return 0;
+    }
 
-        LOGGER.info("CALAVA: мод загружен полностью");
+    private static long handleOf(Object window) {
+        try {
+            for (java.lang.reflect.Method m : window.getClass().getMethods()) {
+                if (m.getParameterCount() == 0 && m.getReturnType() == long.class) {
+                    Object v = m.invoke(window);
+                    if (v instanceof Long l && l != 0) {
+                        return l;
+                    }
+                }
+            }
+            for (java.lang.reflect.Field f : window.getClass().getDeclaredFields()) {
+                if (f.getType() == long.class) {
+                    f.setAccessible(true);
+                    long v = f.getLong(window);
+                    if (v != 0) {
+                        return v;
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
+        return 0;
+    }
+
+    private static Object currentScreen(Minecraft mc) {
+        try {
+            for (java.lang.reflect.Method m : mc.getClass().getMethods()) {
+                if (m.getParameterCount() == 0
+                        && m.getName().toLowerCase().contains("screen")
+                        && !m.getReturnType().isPrimitive()) {
+                    return m.invoke(mc);
+                }
+            }
+            for (java.lang.reflect.Field f : mc.getClass().getDeclaredFields()) {
+                if (f.getType().getSimpleName().contains("Screen")) {
+                    f.setAccessible(true);
+                    return f.get(mc);
+                }
+            }
+        } catch (Throwable ignored) { }
+        return null;
     }
 }
