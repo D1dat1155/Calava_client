@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "name": "Calava Client",
   "environment": "client",
+  "mixins": ["calava.mixins.json"],
   "entrypoints": {
     "client": ["com.example.myclient.MyClient"]
   },
