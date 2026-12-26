@@ -1,29 +1,30 @@
 package com.example.myclient.modules;
 
-// Базовый модуль CALAVA. Поддерживает и двухаргументный, и
-// трёхаргументный конструктор (третий — включён ли мод по умолчанию).
+// Базовый модуль CALAVA. Порядок аргументов: (категория, имя) —
+// как в реальных модулях (Sprint, Crosshair). Хук tick() вызывается
+// каждый игровой тик из MyClient, пока модуль включён.
 public abstract class Module {
 
-    private final String name;
     private final String category;
+    private final String name;
     private boolean enabled;
 
-    protected Module(String name, String category) {
-        this(name, category, false);
+    protected Module(String category, String name) {
+        this(category, name, false);
     }
 
-    protected Module(String name, String category, boolean enabledByDefault) {
-        this.name = name;
+    protected Module(String category, String name, boolean enabledByDefault) {
         this.category = category;
+        this.name = name;
         this.enabled = enabledByDefault;
-    }
-
-    public String getName() {
-        return name;
     }
 
     public String getCategory() {
         return category;
+    }
+
+    public String getName() {
+        return name;
     }
 
     public boolean isEnabled() {
@@ -46,7 +47,11 @@ public abstract class Module {
         }
     }
 
-    // Хуки, которые могут переопределять модули
+    // Основной хук — его переопределяет Sprint и остальные модули
+    protected void tick() {
+    }
+
+    // Дополнительные хуки, если где-то в коде используются
     protected void onEnable() {
     }
 
@@ -54,8 +59,5 @@ public abstract class Module {
     }
 
     protected void onToggle(boolean now) {
-    }
-
-    public void onTick() {
     }
 }
