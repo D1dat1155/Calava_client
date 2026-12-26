@@ -2,6 +2,7 @@ package com.example.myclient.gui;
 
 import com.example.myclient.MyClient;
 import com.example.myclient.modules.Module;
+import com.example.myclient.music.MusicManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -9,16 +10,18 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
+import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 public class ClickGui extends Screen {
 
-    private static final int PANEL_W = 140;   // панели стали шире
+    private static final int PANEL_W = 140;
     private static final int GAP = 8;
     private static final int HEADER_H = 24;
-    private static final int ROW_H = 22;      // строки крупнее — удобно тапать
+    private static final int ROW_H = 22;
     private static final int PAD = 6;
-    private static final int RADIUS = 2;      // скругление углов
+    private static final int RADIUS = 2;
 
     // Чёрное стекло
     private static final int BG = 0xC9000000;
@@ -31,15 +34,30 @@ public class ClickGui extends Screen {
     private static final int TEXT = 0xFFF2F4FA;
     private static final int TEXT_DIM = 0x90FFFFFF;
 
+    // Панель музыки
+    private static final String MUSIC_CAT = "Music";
+    private static final int MAX_TRACK_ROWS = 6;
+
     private final List<String> categories = MyClient.moduleManager.getCategories();
+    private final List<File> tracks = new ArrayList<>();
     private int panelH;
 
     public ClickGui() {
         super(Component.literal("Calava Client"));
     }
 
+    // +1 — панель Music
     private int panelsTotalWidth() {
-        return categories.size() * PANEL_W + (categories.size() - 1) * GAP;
+        int n = categories.size() + 1;
+        return n * PANEL_W + (n - 1) * GAP;
+    }
+
+    private int musicRows() {
+        int n = Math.max(tracks.size(), 1);
+        if (n > MAX_TRACK_ROWS) {
+            n = MAX_TRACK_ROWS;
+        }
+        return n + 2; // + Стоп + Повтор
     }
 
     // Панели высокие всегда: минимум — половина высоты экрана
@@ -49,6 +67,7 @@ public class ClickGui extends Screen {
             max = Math.max(max,
                     HEADER_H + PAD * 2 + MyClient.moduleManager.getByCategory(c).size() * ROW_H);
         }
+        max = Math.max(max, HEADER_H + PAD * 2 + musicRows() * ROW_H);
         return max;
     }
 
@@ -70,6 +89,9 @@ public class ClickGui extends Screen {
     @Override
     protected void init() {
         super.init();
+        MusicManager.get().refresh();
+        tracks.clear();
+        tracks.addAll(MusicManager.get().tracks());
         panelH = computePanelH();
 
         int x = firstPanelX();
@@ -98,12 +120,9 @@ public class ClickGui extends Screen {
         for (String cat : categories) {
             List<Module> mods = MyClient.moduleManager.getByCategory(cat);
 
-            // Рамка — скруглённая
             rrect(graphics, x, y, PANEL_W, panelH, BORDER);
-            // Стеклянный корпус внутри рамки — тоже скруглённый
             rrect(graphics, x + 1, y + 1, PANEL_W - 2, panelH - 2, BG);
 
-            // Шапка и блик под ней
             graphics.fill(x + 2, y + 1, x + PANEL_W - 2, y + HEADER_H, HEADER);
             graphics.fill(x + RADIUS, y + HEADER_H, x + PANEL_W - RADIUS, y + HEADER_H + 1, SHINE);
 
@@ -131,6 +150,59 @@ public class ClickGui extends Screen {
 
             x += PANEL_W + GAP;
         }
+
+        // ---------- панель Music ----------
+        rrect(graphics, x, y, PANEL_W, panelH, BORDER);
+        rrect(graphics, x + 1, y + 1, PANEL_W - 2, panelH - 2, BG);
+        graphics.fill(x + 2, y + 1, x + PANEL_W - 2, y + HEADER_H, HEADER);
+        graphics.fill(x + RADIUS, y + HEADER_H, x + PANEL_W - RADIUS, y + HEADER_H + 1, SHINE);
+
+        Component mTitle = Component.literal(MUSIC_CAT);
+        graphics.text(this.font, mTitle,
+                x + (PANEL_W - this.font.width(mTitle)) / 2, y + 7, TEXT);
+
+        int ry = y + HEADER_H + PAD;
+
+        if (tracks.isEmpty()) {
+            graphics.fill(x + 3, ry, x + PANEL_W - 3, ry + ROW_H - 2, ROW);
+            Component hint = Component.literal("нет .wav");
+            graphics.text(this.font, hint, x + 9, ry + 6, TEXT_DIM);
+            ry += ROW_H;
+        }
+
+        int shown = Math.min(tracks.size(), MAX_TRACK_ROWS);
+        for (int i = 0; i < shown; i++) {
+            boolean cur = MusicManager.get().current() == i;
+            boolean playing = cur && MusicManager.get().playing();
+            boolean hover = mouseX >= x + 3 && mouseX <= x + PANEL_W - 3
+                    && mouseY >= ry && mouseY < ry + ROW_H;
+            graphics.fill(x + 3, ry, x + PANEL_W - 3, ry + ROW_H - 2,
+                    hover ? ROW_HOVER : ROW);
+
+            if (playing) {
+                graphics.fill(x + 3, ry, x + 6, ry + ROW_H - 2, ACCENT);
+            }
+
+            String nm = (playing ? ">> " : "") + MusicManager.get().name(i);
+            if (nm.length() > 16) {
+                nm = nm.substring(0, 13) + "...";
+            }
+            graphics.text(this.font, Component.literal(nm),
+                    x + 9, ry + 6, playing ? ACCENT : TEXT);
+            ry += ROW_H;
+        }
+
+        // строка «Стоп»
+        graphics.fill(x + 3, ry, x + PANEL_W - 3, ry + ROW_H - 2, ROW);
+        graphics.text(this.font, Component.literal("Стоп"), x + 9, ry + 6, TEXT);
+        ry += ROW_H;
+
+        // строка «Повтор»
+        graphics.fill(x + 3, ry, x + PANEL_W - 3, ry + ROW_H - 2, ROW);
+        graphics.text(this.font,
+                Component.literal("Повтор: " + (MusicManager.get().loopEnabled() ? "вкл" : "выкл")),
+                x + 9, ry + 6, MusicManager.get().loopEnabled() ? ACCENT : TEXT);
+        ry += ROW_H;
 
         super.extractRenderState(graphics, mouseX, mouseY, a);
     }
@@ -162,6 +234,38 @@ public class ClickGui extends Screen {
                     return true;
                 }
                 x += PANEL_W + GAP;
+            }
+
+            // клики по панели Music
+            boolean insideMusic = mx >= x && mx <= x + PANEL_W
+                    && my >= y && my <= y + panelH;
+            if (insideMusic) {
+                int ry = y + HEADER_H + PAD;
+                if (tracks.isEmpty()) {
+                    ry += ROW_H;
+                }
+                int shown = Math.min(tracks.size(), MAX_TRACK_ROWS);
+                for (int i = 0; i < shown; i++) {
+                    if (my >= ry && my < ry + ROW_H) {
+                        if (MusicManager.get().current() == i && MusicManager.get().playing()) {
+                            MusicManager.get().stop();
+                        } else {
+                            MusicManager.get().play(i);
+                        }
+                        return true;
+                    }
+                    ry += ROW_H;
+                }
+                if (my >= ry && my < ry + ROW_H) {
+                    MusicManager.get().stop();
+                    return true;
+                }
+                ry += ROW_H;
+                if (my >= ry && my < ry + ROW_H) {
+                    MusicManager.get().toggleLoop();
+                    return true;
+                }
+                return true;
             }
 
             this.onClose();
