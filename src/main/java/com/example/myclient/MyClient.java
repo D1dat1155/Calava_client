@@ -1,5 +1,6 @@
 package com.example.myclient;
 
+import com.example.myclient.config.ConfigManager;
 import com.example.myclient.gui.ClickGui;
 import com.example.myclient.gui.CrosshairHud;
 import com.example.myclient.gui.TargetHudHud;
@@ -8,10 +9,9 @@ import com.example.myclient.modules.impl.TargetHud;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.Command;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.api.EnvType;
-import net.minecraft.client.Minecraft;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -37,6 +37,9 @@ public class MyClient implements ClientModInitializer {
         LOGGER.info("CALAVA: мод загружается...");
 
         moduleManager = new ModuleManager();
+
+        // Восстанавливаем включённые модули из прошлого запуска
+        ConfigManager.load();
 
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("myclient", "main"));
@@ -64,6 +67,9 @@ public class MyClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath("myclient", "targethud"),
                 (graphics, tickCounter) -> TargetHudHud.render(graphics)
         );
+
+        // Финальное сохранение конфига при выходе из игры
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ConfigManager.save());
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             moduleManager.onTick();
