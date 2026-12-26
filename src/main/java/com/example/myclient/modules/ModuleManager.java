@@ -11,7 +11,24 @@ public class ModuleManager {
     private final List<Module> modules = new ArrayList<>();
 
     public void register(Module m) {
-        modules.add(m);
+        if (m != null && !modules.contains(m)) {
+            modules.add(m);
+        }
+    }
+
+    // Поиск модуля по классу — им пользуются TargetHud, Crosshair, Fullbright
+    public <T extends Module> T get(Class<T> type) {
+        for (Module m : modules) {
+            if (type.isInstance(m)) {
+                return type.cast(m);
+            }
+        }
+        return null;
+    }
+
+    // Полный список — им пользуется ConfigManager
+    public List<Module> getModules() {
+        return new ArrayList<>(modules);
     }
 
     public List<String> getCategories() {
@@ -33,6 +50,6 @@ public class ModuleManager {
     }
 
     public List<Module> all() {
-        return new ArrayList<>(modules);
+        return getModules();
     }
 }
