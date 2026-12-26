@@ -10,8 +10,7 @@ import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 
 // Плеер CALAVA: играет .wav-файлы из папки calava/music
-// в папке игры. Никакой магии игры внутри — только Java-звук,
-// поэтому компилируется всегда и не зависит от версии.
+// в папке игры. Только стандартная Java-звук — компилируется всегда.
 public class MusicManager {
 
     private static final MusicManager INSTANCE = new MusicManager();
@@ -28,7 +27,6 @@ public class MusicManager {
         return INSTANCE;
     }
 
-    // папка создаётся сама при первом запуске
     public File folder() {
         File f = new File(System.getProperty("user.dir"), "calava/music");
         if (!f.exists()) {
@@ -37,7 +35,6 @@ public class MusicManager {
         return f;
     }
 
-    // перечитать папку (вызывать при открытии экрана плеера)
     public void refresh() {
         tracks.clear();
         File[] files = folder().listFiles(
