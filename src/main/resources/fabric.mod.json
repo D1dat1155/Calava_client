@@ -2,20 +2,15 @@
   "schemaVersion": 1,
   "id": "calava",
   "version": "${version}",
-  "name": "Calava Client",
-  "description": "Модульный клиент CALAVA: меню, музыка, HUD.",
-  "authors": ["you"],
-  "license": "MIT",
+  "name": "CALAVA Client",
+  "description": "Клиент CALAVA: модули, ClickGui, музыка.",
   "environment": "client",
   "entrypoints": {
     "client": ["com.example.myclient.MyClient"]
   },
-  "mixins": [
-    "calava.mixins.json"
-  ],
   "depends": {
-    "fabricloader": ">=0.16.0",
+    "fabricloader": ">=0.20.1",
     "fabric-api": "*",
-    "minecraft": "~1.21"
+    "minecraft": "~26.3"
   }
 }
