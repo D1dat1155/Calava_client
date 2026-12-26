@@ -10,7 +10,6 @@ import com.example.myclient.modules.impl.Sprint;
 import com.example.myclient.modules.impl.TargetHud;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 
@@ -24,12 +23,9 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal;
-
-// Ядро CALAVA v3.
+// Ядро CALAVA v3.1.
 // Главное: меню открывается командой в чате — набери .calava и Enter.
-// Работает и команда /calava (регистрируется через command api).
-// Плюс вотермарка, опрос клавиш и диагностика в логе.
+// Плюс вотермарка, запасной опрос клавиш и диагностика в логе.
 public class MyClient implements ClientModInitializer {
 
     public static final Logger LOGGER = LoggerFactory.getLogger("calava");
@@ -49,7 +45,6 @@ public class MyClient implements ClientModInitializer {
         LOGGER.info("CALAVA v3: мод загружен, модулей: {}", mm.getModules().size());
 
         registerChatCommand();
-        registerClientCommand();
         registerWatermark();
 
         ClientTickEvents.END_CLIENT_TICK.register(MyClient::tick);
@@ -115,7 +110,7 @@ public class MyClient implements ClientModInitializer {
         try {
             ClientSendMessageEvents.ALLOW_CHAT.register((message) -> {
                 String m = message == null ? "" : message.trim().toLowerCase();
-                if (m.equals(".calava") || m.equals("!calava") || m.equals("/calava")) {
+                if (m.equals(".calava") || m.equals("!calava")) {
                     openMenu();
                     return false; // сообщение не отправляется
                 }
@@ -124,25 +119,6 @@ public class MyClient implements ClientModInitializer {
             LOGGER.info("CALAVA: чат-команда активна — набери .calava в чате");
         } catch (Throwable t) {
             LOGGER.warn("CALAVA: message api недоступна", t);
-        }
-    }
-
-    // Слэш-команда /calava — второй способ.
-    private static void registerClientCommand() {
-        try {
-            ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-                try {
-                    dispatcher.register(literal("calava").executes(ctx -> {
-                        openMenu();
-                        return 1;
-                    }));
-                    LOGGER.info("CALAVA: команда /calava зарегистрирована");
-                } catch (Throwable t) {
-                    LOGGER.warn("CALAVA: команда не зарегистрировалась", t);
-                }
-            });
-        } catch (Throwable t) {
-            LOGGER.warn("CALAVA: command api недоступна", t);
         }
     }
 
