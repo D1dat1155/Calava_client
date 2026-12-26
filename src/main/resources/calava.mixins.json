@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.example.myclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GuiMixin",
+    "LightTextureMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
