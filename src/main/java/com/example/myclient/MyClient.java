@@ -10,7 +10,9 @@ import com.example.myclient.modules.impl.Sprint;
 import com.example.myclient.modules.impl.TargetHud;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 
 import net.minecraft.client.Minecraft;
 
@@ -22,11 +24,12 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
-// Ядро CALAVA v2.
-// - вотермарка в углу экрана: видно сразу, что клиент загружен;
-// - хоткей через слушатель клавиатуры игры (надёжно на телефоне)
-//   + запасной опрос GLFW (правый Shift / G / B);
-// - полная диагностика в latest.log.
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal;
+
+// Ядро CALAVA v3.
+// Главное: меню открывается командой в чате — набери .calava и Enter.
+// Работает и команда /calava (регистрируется через command api).
+// Плюс вотермарка, опрос клавиш и диагностика в логе.
 public class MyClient implements ClientModInitializer {
 
     public static final Logger LOGGER = LoggerFactory.getLogger("calava");
@@ -36,20 +39,19 @@ public class MyClient implements ClientModInitializer {
 
     private static long cooldownUntil = 0L;
     private static int saveTimer = 0;
-    private static boolean keyListenerLogged = false;
+    private static int heartbeat = 0;
     private static boolean hudLogged = false;
-    private static Object prevKeyListener = null;
-    private static Object ourKeyListener = null;
-
-    // клавиши меню: правый Shift, G, B
-    private static final int[] HOTKEYS = {344, 71, 66};
 
     @Override
     public void onInitializeClient() {
         registerDefaults();
         ConfigManager.load();
-        LOGGER.info("CALAVA: мод загружен, модулей: {}", mm.getModules().size());
+        LOGGER.info("CALAVA v3: мод загружен, модулей: {}", mm.getModules().size());
+
+        registerChatCommand();
+        registerClientCommand();
         registerWatermark();
+
         ClientTickEvents.END_CLIENT_TICK.register(MyClient::tick);
     }
 
@@ -71,12 +73,16 @@ public class MyClient implements ClientModInitializer {
             ConfigManager.save();
         }
 
-        // хоткей: слушатель + опрос как запаска
+        // «пульс» раз в 30 секунд — по нему видно, что клиент жив
+        if (++heartbeat >= 600) {
+            heartbeat = 0;
+            LOGGER.info("CALAVA: клиент активен, тики идут");
+        }
+
+        // запасной опрос клавиш (правый Shift / G / B)
         try {
-            ensureKeyListener(mc);
             pollKeys(mc);
-        } catch (Throwable t) {
-            LOGGER.warn("CALAVA: ошибка хоткея", t);
+        } catch (Throwable ignored) {
         }
     }
 
@@ -85,6 +91,59 @@ public class MyClient implements ClientModInitializer {
         mm.register(new Fullbright());
         mm.register(new Crosshair());
         mm.register(new TargetHud());
+    }
+
+    // ================= ОТКРЫТИЕ МЕНЮ =================
+
+    public static void openMenu() {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (getScreen(mc) != null) {
+                return; // уже открыт какой-то экран
+            }
+            setScreen(mc, new ClickGui());
+            cooldownUntil = System.currentTimeMillis() + 300;
+            LOGGER.info("CALAVA: ClickGui открыт через чат");
+        } catch (Throwable t) {
+            LOGGER.warn("CALAVA: не удалось открыть ClickGui", t);
+        }
+    }
+
+    // Команда в чате: .calava / !calava — сообщение не уходит в чат,
+    // вместо этого открывается меню.
+    private static void registerChatCommand() {
+        try {
+            ClientSendMessageEvents.ALLOW_CHAT.register((message) -> {
+                String m = message == null ? "" : message.trim().toLowerCase();
+                if (m.equals(".calava") || m.equals("!calava") || m.equals("/calava")) {
+                    openMenu();
+                    return false; // сообщение не отправляется
+                }
+                return true;
+            });
+            LOGGER.info("CALAVA: чат-команда активна — набери .calava в чате");
+        } catch (Throwable t) {
+            LOGGER.warn("CALAVA: message api недоступна", t);
+        }
+    }
+
+    // Слэш-команда /calava — второй способ.
+    private static void registerClientCommand() {
+        try {
+            ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+                try {
+                    dispatcher.register(literal("calava").executes(ctx -> {
+                        openMenu();
+                        return 1;
+                    }));
+                    LOGGER.info("CALAVA: команда /calava зарегистрирована");
+                } catch (Throwable t) {
+                    LOGGER.warn("CALAVA: команда не зарегистрировалась", t);
+                }
+            });
+        } catch (Throwable t) {
+            LOGGER.warn("CALAVA: command api недоступна", t);
+        }
     }
 
     // ================= ВОТЕРМАРКА =================
@@ -110,7 +169,6 @@ public class MyClient implements ClientModInitializer {
                             break;
                         }
                     }
-                    // правильный порядок: (цель, метод, аргументы)
                     ok = method != null && invoke(event, method,
                             new Object[]{proxyFor(listenerIface, "calava-hud")});
                 } else {
@@ -237,7 +295,6 @@ public class MyClient implements ClientModInitializer {
     private static void drawWatermark(Object graphics) {
         Minecraft mc = Minecraft.getInstance();
         Object font = fontOf(mc);
-        // плашка
         fill(graphics, 4, 4, 4 + 58, 4 + 12, 0xE00D0D12);
         fill(graphics, 4, 4, 4 + 2, 4 + 12, 0xFF7BFFB0);
         text(graphics, font, "CALAVA", 9, 7, 0xFFE84BD7);
@@ -257,136 +314,11 @@ public class MyClient implements ClientModInitializer {
         return null;
     }
 
-    // ================= ХОТКЕЙ =================
+    // ================= ЗАПАСНОЙ ОПРОС КЛАВИШ =================
 
-    // Ставим свой слушатель клавиатуры, пока экран закрыт.
-    private static void ensureKeyListener(Minecraft mc) {
-        try {
-            Object kh = keyboardHandler(mc);
-            if (kh == null) {
-                if (!keyListenerLogged) {
-                    keyListenerLogged = true;
-                    LOGGER.warn("CALAVA: keyboardHandler не найден");
-                }
-                return;
-            }
-            Method get = getter(kh, "getkey");
-            Method set = setter(kh, "setkey");
-            if (get == null || set == null) {
-                if (!keyListenerLogged) {
-                    keyListenerLogged = true;
-                    LOGGER.warn("CALAVA: get/set слушателя клавиатуры не найдены");
-                }
-                return;
-            }
-            Object current = get.invoke(kh);
-            if (screenOpen(mc)) {
-                // экран открыт — игра сама переключила слушатель,
-                // наш больше не нужен до закрытия
-                if (current == ourKeyListener && prevKeyListener != null) {
-                    set.invoke(kh, prevKeyListener);
-                    ourKeyListener = null;
-                }
-                return;
-            }
-            if (current == ourKeyListener) {
-                return; // уже стоит
-            }
-            final Object prev = current;
-            prevKeyListener = prev;
-            Class<?> iface = set.getParameterTypes()[0];
-            if (!iface.isInterface()) {
-                if (!keyListenerLogged) {
-                    keyListenerLogged = true;
-                    LOGGER.warn("CALAVA: слушатель клавиатуры — не интерфейс ({}), опрос клавиш остаётся",
-                            iface.getName());
-                }
-                return;
-            }
-            ourKeyListener = Proxy.newProxyInstance(MyClient.class.getClassLoader(),
-                    new Class<?>[]{iface},
-                    (InvocationHandler) (proxy, method, args) -> {
-                        String mn = method.getName().toLowerCase();
-                        if (method.getDeclaringClass() == Object.class) {
-                            if (method.getName().equals("toString")) return "CALAVA-keys";
-                            return null;
-                        }
-                        // перехват нажатий клавиш
-                        if (!mn.contains("char") && args != null && args.length >= 2
-                                && args[1] instanceof Integer code) {
-                            for (int want : HOTKEYS) {
-                                if (code == want) {
-                                    tryOpen(mc, code);
-                                    break;
-                                }
-                            }
-                        }
-                        // forwarding к предыдущему слушателю — не ломаем игру
-                        if (prev != null) {
-                            try {
-                                method.invoke(prev, args);
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                        return defaultFor(method.getReturnType());
-                    });
-            set.invoke(kh, ourKeyListener);
-            if (!keyListenerLogged) {
-                keyListenerLogged = true;
-                LOGGER.info("CALAVA: слушатель клавиатуры установлен, клавиши меню: RightShift/G/B");
-            }
-        } catch (Throwable t) {
-            if (!keyListenerLogged) {
-                keyListenerLogged = true;
-                LOGGER.warn("CALAVA: слушатель клавиатуры не поставился", t);
-            }
-        }
-    }
-
-    private static Object keyboardHandler(Minecraft mc) {
-        try {
-            for (Method m : mc.getClass().getMethods()) {
-                if (m.getParameterCount() == 0
-                        && m.getReturnType().getSimpleName().contains("KeyboardHandler")) {
-                    return m.invoke(mc);
-                }
-            }
-            for (Field f : mc.getClass().getDeclaredFields()) {
-                if (f.getType().getSimpleName().contains("KeyboardHandler")) {
-                    f.setAccessible(true);
-                    return f.get(mc);
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
-    }
-
-    private static Method getter(Object kh, String part) {
-        for (Method m : kh.getClass().getMethods()) {
-            if (m.getParameterCount() == 0
-                    && m.getName().toLowerCase().contains(part)) {
-                return m;
-            }
-        }
-        return null;
-    }
-
-    private static Method setter(Object kh, String part) {
-        for (Method m : kh.getClass().getMethods()) {
-            String n = m.getName().toLowerCase();
-            if (n.contains(part) && m.getParameterCount() == 1
-                    && m.getParameterTypes()[0].isInterface()) {
-                return m;
-            }
-        }
-        return null;
-    }
-
-    // Запасной вариант: опрос GLFW каждый тик
     private static void pollKeys(Minecraft mc) {
         try {
-            if (System.currentTimeMillis() < cooldownUntil || screenOpen(mc)) {
+            if (System.currentTimeMillis() < cooldownUntil || getScreen(mc) != null) {
                 return;
             }
             Class<?> glfw = Class.forName("org.lwjgl.glfw.GLFW");
@@ -396,27 +328,15 @@ public class MyClient implements ClientModInitializer {
             }
             Method get = glfw.getMethod("glfwGetKey", long.class, int.class);
             int press = glfw.getField("GLFW_PRESS").getInt(null);
-            for (int code : HOTKEYS) {
+            int[] hotkeys = {344, 71, 66}; // RightShift, G, B
+            for (int code : hotkeys) {
                 int state = (Integer) get.invoke(null, win, code);
                 if (state == press) {
-                    tryOpen(mc, code);
+                    openMenu();
                     return;
                 }
             }
         } catch (Throwable ignored) {
-        }
-    }
-
-    private static void tryOpen(Minecraft mc, int code) {
-        if (System.currentTimeMillis() < cooldownUntil) {
-            return;
-        }
-        try {
-            setScreen(mc, new ClickGui());
-            cooldownUntil = System.currentTimeMillis() + 300;
-            LOGGER.info("CALAVA: открываю ClickGui (клавиша {})", code);
-        } catch (Throwable t) {
-            LOGGER.warn("CALAVA: не удалось открыть ClickGui", t);
         }
     }
 
@@ -462,23 +382,23 @@ public class MyClient implements ClientModInitializer {
         return 0;
     }
 
-    private static boolean screenOpen(Minecraft mc) {
+    private static Object getScreen(Minecraft mc) {
         try {
             for (Method m : mc.getClass().getMethods()) {
                 if (m.getParameterCount() == 0
                         && m.getReturnType().getSimpleName().contains("Screen")) {
-                    return m.invoke(mc) != null;
+                    return m.invoke(mc);
                 }
             }
             for (Field f : mc.getClass().getDeclaredFields()) {
                 if (f.getType().getSimpleName().contains("Screen")) {
                     f.setAccessible(true);
-                    return f.get(mc) != null;
+                    return f.get(mc);
                 }
             }
         } catch (Throwable ignored) {
         }
-        return false;
+        return null;
     }
 
     private static void setScreen(Minecraft mc, Object screen) throws Exception {
@@ -499,7 +419,7 @@ public class MyClient implements ClientModInitializer {
         }
     }
 
-    // ---------- общие рисовалки (переиспользуются HUD-хуком) ----------
+    // ---------- общие рисовалки ----------
 
     private static void fill(Object gui, int x1, int y1, int x2, int y2, int color) {
         try {
