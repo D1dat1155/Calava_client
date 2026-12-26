@@ -1,5 +1,7 @@
 plugins {
-    id 'fabric-loom' version '1.19.7'
+    // Новый плагин для Minecraft 26.1+: игра деобфусцирована,
+    // маппинги не нужны и не существуют.
+    id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
     id 'java'
 }
 
@@ -11,17 +13,15 @@ base {
 }
 
 repositories {
+    // Loom добавляет основные репозитории сам; mavenCentral нужен для jlayer
     mavenCentral()
-    maven { url = 'https://maven.fabricmc.net/' }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    // Официальные маппинги Mojang: для 26.1+ игра деобфусцирована,
-    // yarn больше не выпускается, а Loom требует эту строку обязательно.
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // Без строки mappings — для 26.1+ их не существует, и это правильно.
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
     // mp3-плеер для музыки CALAVA
     implementation("javazoom:jlayer:1.0.1")
@@ -44,10 +44,4 @@ tasks.withType(JavaCompile).configureEach {
 java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
-}
-
-jar {
-    from("LICENSE") {
-        rename { "${it}_${project.base.archivesName.get()}" }
-    }
 }
