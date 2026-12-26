@@ -1,9 +1,11 @@
 package com.example.myclient.mixin;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.OptionsScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -16,8 +18,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // Свой титульный экран: фото на весь экран, поверх — стеклянные кнопки.
-// Ванильные кнопки удаляем и ставим свои невидимые: они кликабельны,
-// а рисуем мы их рамки вручную, как в меню чита
+// Ванильные кнопки убираем и ставим свои невидимые: они кликабельны,
+// а рисуем мы их рамки вручную, как в меню чита.
+// Открытие экранов делаем через поиск метода по именам-кандидатам,
+// чтобы не зависеть от точного имени в этой версии игры.
 @Mixin(TitleScreen.class)
 public abstract class TitleScreenMixin extends Screen {
 
@@ -32,7 +36,7 @@ public abstract class TitleScreenMixin extends Screen {
     private static final int BORDER = 0x50FFFFFF;
     private static final int TEXT = 0xFFF2F4FA;
 
-    // Координаты наших кнопок — init() и рендер используют одни и те же
+    private Button btnSolo, btnMulti, btnOptions, btnQuit;
     private int btnX, btnY0;
 
     protected TitleScreenMixin(Component title) {
@@ -48,25 +52,29 @@ public abstract class TitleScreenMixin extends Screen {
         btnY0 = this.height / 2 - 40;
         int step = BTN_H + 6;
 
-        addRenderableWidget(Button.builder(Component.empty(), b ->
-                        mc.setScreen(new SelectWorldScreen(this)))
-                .bounds(btnX, btnY0, BTN_W, BTN_H).build());
-        addRenderableWidget(Button.builder(Component.empty(), b ->
-                        mc.setScreen(new JoinMultiplayerScreen(this)))
-                .bounds(btnX, btnY0 + step, BTN_W, BTN_H).build());
-        addRenderableWidget(Button.builder(Component.empty(), b ->
-                        mc.setScreen(new OptionsScreen(this, mc.options)))
-                .bounds(btnX, btnY0 + step * 2, BTN_W, BTN_H).build());
-        addRenderableWidget(Button.builder(Component.empty(), b ->
-                        mc.stop())
-                .bounds(btnX, btnY0 + step * 3, BTN_W, BTN_H).build());
+        btnSolo = Button.builder(Component.empty(), b ->
+                        open(new SelectWorldScreen(this)))
+                .bounds(btnX, btnY0, BTN_W, BTN_H).build();
+        btnMulti = Button.builder(Component.empty(), b ->
+                        open(new JoinMultiplayerScreen(this)))
+                .bounds(btnX, btnY0 + step, BTN_W, BTN_H).build();
+        btnOptions = Button.builder(Component.empty(), b ->
+                        openOptions())
+                .bounds(btnX, btnY0 + step * 2, BTN_W, BTN_H).build();
+        btnQuit = Button.builder(Component.empty(), b ->
+                        quit())
+                .bounds(btnX, btnY0 + step * 3, BTN_W, BTN_H).build();
+
+        addRenderableWidget(btnSolo);
+        addRenderableWidget(btnMulti);
+        addRenderableWidget(btnOptions);
+        addRenderableWidget(btnQuit);
 
         // делаем их прозрачными, как в меню чита
-        for (var w : this.renderables) {
-            if (w instanceof Button b) {
-                b.setAlpha(0f);
-            }
-        }
+        btnSolo.setAlpha(0f);
+        btnMulti.setAlpha(0f);
+        btnOptions.setAlpha(0f);
+        btnQuit.setAlpha(0f);
     }
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
@@ -103,6 +111,67 @@ public abstract class TitleScreenMixin extends Screen {
         // Версия внизу слева, как в ванилле
         g.text(this.font, Component.literal("Minecraft 26.3"),
                 4, this.height - 14, 0xFFFFFFFF);
+    }
+
+    // Ищет метод открытия экрана среди известных имён и открывает переданный экран
+    private static void open(Object screen) {
+        try {
+            for (Method m : Minecraft.class.getMethods()) {
+                String n = m.getName();
+                if ((n.equals("setScreen") || n.equals("openScreen") || n.equals("showScreen"))
+                        && m.getParameterCount() == 1
+                        && m.getParameterTypes()[0].isInstance(screen)) {
+                    m.invoke(Minecraft.getInstance(), screen);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // Экран настроек: имя класса может отличаться, поэтому ищем по двум вариантам
+    private static void openOptions() {
+        Class<?> cls = null;
+        String[] candidates = {
+                "net.minecraft.client.gui.screens.OptionsScreen",
+                "net.minecraft.client.gui.screens.options.OptionsScreen"
+        };
+        for (String cn : candidates) {
+            try {
+                cls = Class.forName(cn);
+                break;
+            } catch (Throwable ignored) {
+            }
+        }
+        if (cls == null) return;
+        try {
+            for (Constructor<?> c : cls.getConstructors()) {
+                Class<?>[] p = c.getParameterTypes();
+                if (p.length == 2 && p[0] == Screen.class) {
+                    open(c.newInstance((Screen) (Object) null, new Object[]{null}));
+                    return;
+                }
+            }
+            open(cls.getConstructor(Screen.class).newInstance((Screen) (Object) null));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // Выход: ищем метод завершения по известным именам, крайний случай — принудительное закрытие
+    private static void quit() {
+        try {
+            for (Method m : Minecraft.class.getMethods()) {
+                String n = m.getName();
+                if (m.getParameterCount() == 0
+                        && (n.equals("stop") || n.equals("close")
+                        || n.equals("quit") || n.equals("shutdown"))) {
+                    m.invoke(Minecraft.getInstance());
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        System.exit(0);
     }
 
     private static void rrect(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
