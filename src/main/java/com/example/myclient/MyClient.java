@@ -16,7 +16,8 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-// Ядро CALAVA. Регистрирует модули, открывает ClickGui по правому Shift.
+// Ядро CALAVA. Регистрирует модули, каждый тик вызывает tick()
+// включённых модулей, открывает ClickGui по правому Shift.
 // GLFW и методы окна/экрана дергаются через отражение — компилятору
 // класс GLFW не нужен, а имена методов не зависят от маппингов.
 public class MyClient implements ClientModInitializer {
@@ -36,6 +37,18 @@ public class MyClient implements ClientModInitializer {
     }
 
     private static void tick(Minecraft mc) {
+        // тики включённых модулей (Sprint и остальные)
+        try {
+            for (Module m : mm.getModules()) {
+                if (m.isEnabled()) {
+                    m.tick();
+                }
+            }
+        } catch (Throwable t) {
+            LOGGER.warn("CALAVA: ошибка тика модуля", t);
+        }
+
+        // хоткей открытия GUI
         try {
             if (System.currentTimeMillis() < cooldownUntil) {
                 return;
