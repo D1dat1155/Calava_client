@@ -1,7 +1,7 @@
 package com.example.myclient.modules.impl;
 
+import com.example.myclient.MyClient;
 import com.example.myclient.modules.Module;
-import net.minecraft.client.Minecraft;
 
 public class Fullbright extends Module {
 
@@ -9,13 +9,10 @@ public class Fullbright extends Module {
         super("Visuals", "Fullbright");
     }
 
-    @Override
-    protected void onEnable() {
-        Minecraft.getInstance().options.gamma().set(16.0);
-    }
-
-    @Override
-    protected void onDisable() {
-        Minecraft.getInstance().options.gamma().set(1.0);
+    // Спрашивают миксины света: включён ли модуль
+    public static boolean isActive() {
+        var mm = MyClient.moduleManager;
+        Fullbright f = mm == null ? null : mm.get(Fullbright.class);
+        return f != null && f.isEnabled();
     }
 }
