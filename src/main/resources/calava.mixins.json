@@ -6,7 +6,8 @@
     "GuiMixin",
     "LightTextureMixin",
     "ScreenMixin",
-    "TitleScreenMixin"
+    "TitleScreenMixin",
+    "TargetHudMixin"
   ],
   "injectors": {
     "defaultRequire": 1
