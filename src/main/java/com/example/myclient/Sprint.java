@@ -10,7 +10,7 @@ public class Sprint extends Module {
     }
 
     @Override
-    protected void tick() {
+    public void tick() {
         var player = Minecraft.getInstance().player;
         if (player == null || player.isSpectator() || player.isShiftKeyDown()) {
             return;
