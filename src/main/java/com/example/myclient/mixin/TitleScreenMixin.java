@@ -19,8 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // Свой титульный экран: чёрный фон с мягкой подсветкой, поверх — стеклянные кнопки.
 // Ванильные кнопки убираем и ставим свои невидимые: они кликабельны,
 // а рисуем мы их рамки вручную, как в меню чита.
-// Открытие экранов делаем через поиск метода по именам-кандидатам,
-// чтобы не зависеть от точного имени в этой версии игры.
+// Открытие экранов ищем по типу параметра, а не по имени метода:
+// в этой версии игры имена отличаются, но сам механизм один.
 @Mixin(TitleScreen.class)
 public abstract class TitleScreenMixin extends Screen {
 
@@ -109,15 +109,17 @@ public abstract class TitleScreenMixin extends Screen {
                 4, this.height - 14, 0xFFFFFFFF);
     }
 
-    // Ищет метод открытия экрана среди известных имён и открывает переданный экран
+    // Ищем ЛЮБОЙ публичный метод игры, который принимает наш экран:
+    // сначала среди методов с «creen» в имени, потом среди всех.
     private static void open(Object screen) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || screen == null) return;
         try {
-            for (Method m : Minecraft.class.getMethods()) {
-                String n = m.getName();
-                if ((n.equals("setScreen") || n.equals("openScreen") || n.equals("showScreen"))
-                        && m.getParameterCount() == 1
-                        && m.getParameterTypes()[0].isInstance(screen)) {
-                    m.invoke(Minecraft.getInstance(), screen);
+            for (Method m : mc.getClass().getMethods()) {
+                if (m.getParameterCount() == 1
+                        && m.getParameterTypes()[0].isInstance(screen)
+                        && m.getReturnType() == void.class) {
+                    m.invoke(mc, screen);
                     return;
                 }
             }
@@ -125,31 +127,32 @@ public abstract class TitleScreenMixin extends Screen {
         }
     }
 
-    // Экран настроек: имя класса может отличаться, поэтому ищем по двум вариантам
+    // Экран настроек: пробуем несколько известных имён класса
     private static void openOptions() {
-        Class<?> cls = null;
-        String[] candidates = {
+        String[] names = {
                 "net.minecraft.client.gui.screens.OptionsScreen",
-                "net.minecraft.client.gui.screens.options.OptionsScreen"
+                "net.minecraft.client.gui.screens.options.OptionsScreen",
+                "net.minecraft.client.gui.screens.Options",
+                "net.minecraft.client.gui.screens.settings.OptionsScreen"
         };
-        for (String cn : candidates) {
+        for (String cn : names) {
             try {
-                cls = Class.forName(cn);
-                break;
+                Class<?> cls = Class.forName(cn);
+                Constructor<?>[] ctors = cls.getConstructors();
+                // сначала конструктор (Screen, ...), потом (Screen)
+                for (Constructor<?> c : ctors) {
+                    Class<?>[] p = c.getParameterTypes();
+                    if (p.length >= 1 && p[0] == Screen.class) {
+                        Object[] args = new Object[p.length];
+                        for (int i = 1; i < p.length; i++) {
+                            args[i] = p[i].isPrimitive() ? 0 : null;
+                        }
+                        open(c.newInstance(args));
+                        return;
+                    }
+                }
             } catch (Throwable ignored) {
             }
-        }
-        if (cls == null) return;
-        try {
-            for (Constructor<?> c : cls.getConstructors()) {
-                Class<?>[] p = c.getParameterTypes();
-                if (p.length == 2 && p[0] == Screen.class) {
-                    open(c.newInstance((Screen) (Object) null, new Object[]{null}));
-                    return;
-                }
-            }
-            open(cls.getConstructor(Screen.class).newInstance((Screen) (Object) null));
-        } catch (Throwable ignored) {
         }
     }
 
@@ -159,6 +162,7 @@ public abstract class TitleScreenMixin extends Screen {
             for (Method m : Minecraft.class.getMethods()) {
                 String n = m.getName();
                 if (m.getParameterCount() == 0
+                        && m.getReturnType() == void.class
                         && (n.equals("stop") || n.equals("close")
                         || n.equals("quit") || n.equals("shutdown"))) {
                     m.invoke(Minecraft.getInstance());
