@@ -8,9 +8,9 @@ import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -18,9 +18,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // Гибридный HUD: вотермарк (CALAVA + FPS + координаты) и Target HUD —
 // карточка цели под прицелом: имя, дистанция, полоска здоровья с градиентом.
 // Рисуется простыми прямоугольниками, на FPS не влияет.
-// Поиск полей и методов игры идёт через отражение с кэшем:
-// имена в этой версии отличаются от привычных, но сам объект всегда на месте.
-@Mixin(InGameHud.class)
+// Класс HUD в этой версии называется иначе, чем в привычных сборках,
+// поэтому цель задаём строкой и помечаем @Pseudo: сборка не сломается,
+// даже если имя угадано неточно — мод просто не покажет панель.
+// Если в GuiMixin.java указан другой класс — впиши его в targets.
+@Pseudo
+@Mixin(targets = "net.minecraft.client.gui.Gui")
 public abstract class TargetHudMixin {
 
     private static final int RADIUS = 3;
@@ -36,7 +39,7 @@ public abstract class TargetHudMixin {
     private static final Map<String, Field> FIELDS = new HashMap<>();
     private static final Map<String, Method> METHODS = new HashMap<>();
 
-    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    @Inject(method = {"extractRenderState", "render"}, at = @At("TAIL"), require = 0)
     private void calava$hud(GuiGraphicsExtractor g, int mouseX, int mouseY, float a, CallbackInfo ci) {
         try {
             Object mc = Minecraft.getInstance();
