@@ -2,12 +2,14 @@ package com.example.myclient;
 
 import com.example.myclient.gui.ClickGui;
 import com.example.myclient.gui.CrosshairHud;
+import com.example.myclient.gui.TargetHudHud;
 import com.example.myclient.modules.ModuleManager;
+import com.example.myclient.modules.impl.TargetHud;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.Command;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -15,10 +17,11 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.EntityHitResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Environment(EnvType.CLIENT)
+@net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
 public class MyClient implements ClientModInitializer {
 
     public static final Logger LOGGER = LoggerFactory.getLogger("CalavaClient");
@@ -52,14 +55,27 @@ public class MyClient implements ClientModInitializer {
                 }))
         );
 
-        // Слой HUD для нашего прицела — рисуется поверх всего интерфейса
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath("myclient", "crosshair"),
                 (graphics, tickCounter) -> CrosshairHud.render(graphics)
         );
 
+        HudElementRegistry.addLast(
+                Identifier.fromNamespaceAndPath("myclient", "targethud"),
+                (graphics, tickCounter) -> TargetHudHud.render(graphics)
+        );
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             moduleManager.onTick();
+
+            // Запоминаем цель: то, на что наведён прицел в центре экрана
+            TargetHud th = moduleManager.get(TargetHud.class);
+            if (th != null && th.isEnabled()
+                    && client.hitResult instanceof EntityHitResult ehr
+                    && ehr.getEntity() instanceof net.minecraft.world.entity.LivingEntity le
+                    && le != client.player) {
+                th.setTarget(le);
+            }
 
             if (pendingOpen) {
                 pendingOpen = false;
