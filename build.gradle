@@ -1,6 +1,6 @@
 plugins {
-    // Новый плагин для необфусцированных версий Minecraft (26.1+)
-    id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
+    id 'fabric-loom' version '1.19.7'
+    id 'java'
 }
 
 version = project.mod_version
@@ -12,28 +12,42 @@ base {
 
 repositories {
     mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
 }
 
 dependencies {
+    // ---- эти строки бери ИЗ СВОЕГО текущего build.gradle ----
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    // В новом луме нет modImplementation: ремапить нечего,
-    // зависимости подключаются обычным implementation
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // ----------------------------------------------------------
+
+    // mp3-плеер для музыки CALAVA
+    implementation("javazoom:jlayer:1.0.1")
+    include(implementation("javazoom:jlayer:1.0.1"))
 }
 
 processResources {
     inputs.property "version", project.version
+
     filesMatching("fabric.mod.json") {
         expand "version": project.version
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = "UTF-8"
     it.options.release = 25
 }
 
 java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
 }
