@@ -102,15 +102,16 @@ public class MyClient implements ClientModInitializer {
                 if (name.endsWith("HudRenderCallback")) {
                     Object event = reg.getField("EVENT").get(null);
                     Class<?> listenerIface = listenerInterface(event);
-                    Method m = null;
-                    for (Method mm2 : event.getClass().getMethods()) {
-                        if (mm2.getParameterCount() == 1
-                                && mm2.getParameterTypes()[0] == listenerIface) {
-                            m = mm2;
+                    Method method = null;
+                    for (Method candidate : event.getClass().getMethods()) {
+                        if (candidate.getParameterCount() == 1
+                                && candidate.getParameterTypes()[0] == listenerIface) {
+                            method = candidate;
                             break;
                         }
                     }
-                    ok = m != null && invoke(m, event,
+                    // правильный порядок: (цель, метод, аргументы)
+                    ok = method != null && invoke(event, method,
                             new Object[]{proxyFor(listenerIface, "calava-hud")});
                 } else {
                     ok = attachToRegistry(reg);
