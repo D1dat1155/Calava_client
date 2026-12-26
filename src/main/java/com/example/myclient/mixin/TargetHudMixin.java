@@ -8,8 +8,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // Гибридный HUD: вотермарк (CALAVA + FPS + координаты) и Target HUD.
 // Цель — класс net.minecraft.client.gui.Hud: его имя видно из
-// конструктора класса Gui в последнем краш-логе. Рисование пока
-// отключено: точную сигнатуру возьмём из дампа Hud в latest.log.
+// конструктора класса Gui в краш-логе. Рисование пока отключено:
+// точную сигнатуру возьмём из дампа Hud в latest.log.
 @Pseudo
 @Mixin(targets = "net.minecraft.client.gui.Hud")
 public abstract class TargetHudMixin {
