@@ -93,12 +93,12 @@ public class MyClient implements ClientModInitializer {
     public static void openMenu() {
         try {
             Minecraft mc = Minecraft.getInstance();
-            if (getScreen(mc) != null) {
-                return; // уже открыт какой-то экран
-            }
+            LOGGER.info("CALAVA: команда получена, открываю ClickGui");
+            // экран чата сейчас открыт — это нормально, просто
+            // заменяем его на ClickGui, без проверки getScreen
             setScreen(mc, new ClickGui());
             cooldownUntil = System.currentTimeMillis() + 300;
-            LOGGER.info("CALAVA: ClickGui открыт через чат");
+            LOGGER.info("CALAVA: ClickGui открыт");
         } catch (Throwable t) {
             LOGGER.warn("CALAVA: не удалось открыть ClickGui", t);
         }
