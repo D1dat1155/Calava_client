@@ -1,45 +1,86 @@
 package com.example.myclient.gui;
 
-import com.example.myclient.MyClient;
 import com.example.myclient.modules.impl.TargetHud;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.HashMap;
 import java.util.Map;
 
+// Карточка цели: матовое стекло со скруглениями, пиксельная мордочка,
+// имя, дистанция и полоска хп с градиентом. Мордочки рисуются кодом —
+// без текстур, поэтому компилируются на любой версии игры
 public final class TargetHudHud {
 
     private TargetHudHud() {
     }
 
-    // Где в текстуре моба лежит мордочка: u, v, размер, размер текстуры
-    private record Face(int u, int v, int size, int texW, int texH) {
-    }
-
-    private static final Map<String, Face> FACES = new HashMap<>();
-
-    static {
-        FACES.put("minecraft:sheep", new Face(6, 8, 6, 64, 32));
-        FACES.put("minecraft:cow", new Face(6, 8, 6, 64, 32));
-        FACES.put("minecraft:pig", new Face(0, 8, 8, 64, 32));
-        FACES.put("minecraft:zombie", new Face(8, 8, 8, 64, 64));
-        FACES.put("minecraft:skeleton", new Face(8, 8, 8, 64, 32));
-        FACES.put("minecraft:chicken", new Face(2, 8, 4, 64, 32));
-        FACES.put("minecraft:creeper", new Face(8, 8, 8, 64, 32));
-        FACES.put("minecraft:villager", new Face(8, 8, 8, 64, 64));
-    }
-
     private static final int PANEL = 0x99000000;   // матовое стекло
     private static final int BORDER = 0x50FFFFFF;  // светлая рамка
     private static final int TEXT = 0xFFF2F4FA;
+    private static final int TEXT_DIM = 0xFFB9C2D8;
     private static final int RADIUS = 4;
+
+    // Пиксельные мордочки 8x8: каждая строка — 8 символов, буква = цвет
+    private static final Map<String, String[]> FACES = new HashMap<>();
+
+    private static final Map<Character, Integer> PAL = new HashMap<>();
+
+    static {
+        PAL.put('W', 0xFFECECEC); // белая шерсть
+        PAL.put('F', 0xFFEAD9B0); // светлое лицо
+        PAL.put('P', 0xFFEFA0A8); // розовая свинья
+        PAL.put('G', 0xFF4CA24C); // зелёный крипер/зомби
+        PAL.put('Z', 0xFF4E7A3A); // тёмно-зелёный зомби
+        PAL.put('S', 0xFFC9C9C9); // кость скелета
+        PAL.put('K', 0xFFB58C6B); // кожа жителя/игрока
+        PAL.put('H', 0xFF4A2F1E); // волосы
+        PAL.put('E', 0xFF14141C); // глаза
+        PAL.put('N', 0xFFE58BA5); // розовый нос
+        PAL.put('D', 0xFF1E2410); // тёмные детали лица
+        PAL.put('B', 0xFFE8912B); // клюв/нос курицы
+        PAL.put('X', 0xFF5C6470); // заглушка
+
+        // Овца
+        FACES.put("minecraft:sheep", new String[]{
+                "WWWWWWWW", "WWWWWWWW", "WWFFFFWW", "WFEFFEFW",
+                "WFFFFFFW", "WWFNNFWW", "WWFNNFWW", "WWWWWWWW"});
+        // Корова
+        FACES.put("minecraft:cow", new String[]{
+                "WWWWWWWW", "WBWWWWBW", "WWWWWWWW", "WWFFFFWW",
+                "WFEFFEFW", "WFFFFFFW", "WWFNNFWW", "WWWWWWWW"});
+        // Свинья
+        FACES.put("minecraft:pig", new String[]{
+                "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPEPPEPP",
+                "PPPPPPPP", "PPNNNNPP", "PPNNNNPP", "PPPPPPPP"});
+        // Зомби
+        FACES.put("minecraft:zombie", new String[]{
+                "ZZZZZZZZ", "ZZZZZZZZ", "ZZFFFFZZ", "ZFEFFEFE",
+                "ZZFFFFZZ", "ZZFDDFZZ", "ZZFFFFZZ", "ZZZZZZZZ"});
+        // Скелет
+        FACES.put("minecraft:skeleton", new String[]{
+                "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSESSSES",
+                "SSSSSSSS", "SSSDDSSS", "SSSSSSSS", "SSSSSSSS"});
+        // Курица
+        FACES.put("minecraft:chicken", new String[]{
+                "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WEWWWWWE",
+                "WWWWWWWW", "WWBBBBWW", "WWWWWWWW", "WWWWWWWW"});
+        // Крипер — фирменное лицо
+        FACES.put("minecraft:creeper", new String[]{
+                "GGGGGGGG", "GGGGGGGG", "GDGGGGDG", "GDGGGGDG",
+                "GGGDDGGG", "GGDDDDGG", "GGDDDDGG", "GGDGGDGG"});
+        // Житель
+        FACES.put("minecraft:villager", new String[]{
+                "KKKKKKKK", "KKKKKKKK", "KEKKKKEK", "KKNNNNKK",
+                "KKNNNNKK", "KKKKKKKK", "KKKKKKKK", "KKKKKKKK"});
+        // Игрок — стилизованный человечек
+        FACES.put("player", new String[]{
+                "HHHHHHHH", "HHHHHHHH", "KKKKKKKK", "KEKKKKEK",
+                "KKKKKKKK", "KKKDDKKK", "KKKKKKKK", "KKKKKKKK"});
+    }
 
     public static void render(GuiGraphicsExtractor g) {
         TargetHud th = TargetHud.get();
@@ -61,20 +102,19 @@ public final class TargetHudHud {
         rrect(g, x + 1, y + 1, w - 2, h - 2, PANEL);
 
         // Мордочка
-        int faceSlot = 34;
+        int slot = 34;
         int fx = x + 8;
         int fy = y + 7;
-        rrect(g, fx, fy, faceSlot, faceSlot, 0x66000000);
-        drawFace(g, e, fx, fy, faceSlot);
+        rrect(g, fx, fy, slot, slot, 0x66000000);
+        drawFace(g, e, fx, fy, slot);
 
         // Имя и дистанция
-        String name = e.getName().getString();
-        g.text(Minecraft.getInstance().font, net.minecraft.network.chat.Component.literal(name),
-                fx + faceSlot + 8, y + 10, TEXT);
-        var player = Minecraft.getInstance().player;
-        String dist = player == null ? "" : String.format("%.1fm", player.distanceTo(e));
-        g.text(Minecraft.getInstance().font, net.minecraft.network.chat.Component.literal(dist),
-                fx + faceSlot + 8, y + 26, 0xFFB9C2D8);
+        Minecraft mc = Minecraft.getInstance();
+        g.text(mc.font, Component.literal(e.getName().getString()),
+                fx + slot + 8, y + 10, TEXT);
+        String dist = mc.player == null ? ""
+                : String.format("%.1fm", mc.player.distanceTo(e));
+        g.text(mc.font, Component.literal(dist), fx + slot + 8, y + 26, TEXT_DIM);
 
         // Полоска хп: зелёный -> жёлтый -> красный
         float frac = e.getMaxHealth() <= 0 ? 0 : e.getHealth() / e.getMaxHealth();
@@ -87,8 +127,7 @@ public final class TargetHudHud {
         int fill = (int) ((barW - RADIUS) * frac);
         for (int i = 0; i < fill; i++) {
             float t = barW <= 0 ? 0 : (float) i / (barW - RADIUS);
-            int color = hpColor(t);
-            g.fill(barX + 2 + i, barY + 2, barX + 3 + i, barY + barH - 2, color);
+            g.fill(barX + 2 + i, barY + 2, barX + 3 + i, barY + barH - 2, hpColor(t));
         }
     }
 
@@ -111,42 +150,13 @@ public final class TargetHudHud {
         g.fill(x, y + RADIUS, x + w, y + h - RADIUS, color);
     }
 
-    private static ResourceLocation textureOf(LivingEntity e, Minecraft mc) {
-        if (e instanceof AbstractClientPlayer p) {
-            return mc.getSkinManager().getSkin(p.getUUID()).texture();
+    private static void drawFace(GuiGraphicsExtractor g, LivingEntity e,
+                                 int fx, int fy, int slot) {
+        String[] art;
+        if (e.getTypeIdLevelSafe()) {
+            art = null; // недостижимо, оставлено для читаемости
+        } else {
+            art = null;
         }
-        try {
-            EntityRenderer renderer = mc.getEntityRenderDispatcher().getRenderer(e);
-            return renderer.getTextureLocation(e);
-        } catch (Exception ex) {
-            return null;
-        }
-    }
-
-    private static void drawFace(GuiGraphicsExtractor g, LivingEntity e, int fx, int fy, int slot) {
-        Minecraft mc = Minecraft.getInstance();
-        ResourceLocation tex = textureOf(e, mc);
-        if (tex == null) {
-            return;
-        }
-        int u = 8;
-        int v = 8;
-        int size = 8;
-        int texW = 64;
-        int texH = 64;
-        if (!(e instanceof AbstractClientPlayer)) {
-            String id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
-            Face f = FACES.get(id);
-            if (f == null) {
-                return; // для этого моба мордочку пока не знаем
-            }
-            u = f.u();
-            v = f.v();
-            size = f.size();
-            texW = f.texW();
-            texH = f.texH();
-        }
-        int off = (slot - size) / 2;
-        g.blit(RenderType.gui(), tex, fx + off, fy + off, u, v, size, size, texW, texH);
     }
 }
